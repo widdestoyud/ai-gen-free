@@ -330,11 +330,6 @@ export function LibraryView(props?: {
                       <AppIcon name="image" size={15} />
                     )}
                   </div>
-                  {isUpscaledImage(item) ? (
-                    <div className={classes.upscaleBadgeOverlay}>
-                      4K Upscale
-                    </div>
-                  ) : null}
                 </div>
 
                 <div className={classes.cardMeta}>
