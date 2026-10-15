@@ -6,7 +6,7 @@
     "dev": "next dev --port 3000",
     "build": "next build",
     "start": "next start --port 3000",
-    "test": "node --test --import tsx/esm lib/**/*.test.ts"
+    "test": "node --test --import tsx/esm lib/*.test.ts lib/**/*.test.ts"
   },
   "dependencies": {
     "@mantine/core": "^8.3.18",
@@ -15,6 +15,7 @@
     "@tanstack/react-query": "^5.104.0",
     "@tanstack/react-query-persist-client": "^5.104.0",
     "@types/negotiator": "^0.6.5",
+    "lucide-react": "^1.57.0",
     "negotiator": "^1.1.0",
     "next": "^15.5.2",
     "next-auth": "5.0.0-beta.32",

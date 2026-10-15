@@ -19,45 +19,8 @@ import { requestJson } from "@/lib/api";
 import type { JobView } from "@/lib/job-status";
 import { TaskDetailModal } from "./task-detail-modal";
 import type { LedgerRow } from "../types";
+import { AppIcon } from "@/components/app-icon";
 import classes from "./credit-history.module.css";
-
-function DownloadIcon() {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-      <polyline points="7 10 12 15 17 10" />
-      <line x1="12" y1="15" x2="12" y2="3" />
-    </svg>
-  );
-}
-
-function ExternalLinkIcon() {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-      <polyline points="15 3 21 3 21 9" />
-      <line x1="10" y1="14" x2="21" y2="3" />
-    </svg>
-  );
-}
 
 function formatCreditDate(isoString: string): string {
   try {
@@ -253,7 +216,7 @@ export function CreditHistory(props: {
             <Button
               size="xs"
               variant="default"
-              leftSection={<DownloadIcon />}
+              leftSection={<AppIcon name="download" size={14} />}
               onClick={exportCsv}
               disabled={filteredEntries.length === 0}
             >
@@ -299,7 +262,7 @@ export function CreditHistory(props: {
                         onClick={() => setSelectedEntry(row)}
                         aria-label={t("aria_detail")}
                       >
-                        <ExternalLinkIcon />
+                        <AppIcon name="external-link" size={14} />
                       </ActionIcon>
                     ) : null}
                   </Table.Td>
@@ -330,7 +293,7 @@ export function CreditHistory(props: {
                       <Button
                         variant="subtle"
                         size="compact-xs"
-                        rightSection={<ExternalLinkIcon />}
+                        rightSection={<AppIcon name="external-link" size={14} />}
                         onClick={() => setSelectedEntry(row)}
                       >
                         {t("btn_detail")}

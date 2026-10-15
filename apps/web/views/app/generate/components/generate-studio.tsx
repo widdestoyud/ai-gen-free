@@ -17,7 +17,7 @@ import { GenerateLibraryModal } from "./generate-library-modal";
 import { GenerateResultModal } from "./generate-result-modal";
 import { GenerateSettingsModal } from "./generate-settings-modal";
 import { GenerateSkeleton } from "./generate-skeleton";
-import { CloseIcon, GearIcon, ImageIcon, MagicWandIcon, SparkleIcon, VideoIcon } from "./generate-icons";
+import { AppIcon } from "@/components/app-icon";
 import { GenerateDurationMenu, GenerateResolutionMenu } from "./generate-video-menu";
 import classes from "./generate-studio.module.css";
 
@@ -294,7 +294,7 @@ export function GenerateStudio(props?: {
                           className={classes.thumbCloseBtn}
                           aria-label={t("aria.remove_ref_image")}
                         >
-                          <CloseIcon size={10} />
+                          <AppIcon name="close" size={10} />
                         </button>
                       ) : null}
                     </div>
@@ -363,12 +363,12 @@ export function GenerateStudio(props?: {
                       aria-label={t("aria.magic_prompt")}
                       disabled={isMagicPromptLoading}
                     >
-                      <MagicWandIcon size={16} />
+                      <AppIcon name="wand-2" size={16} />
                     </button>
                   </HoverCard.Target>
                   <HoverCard.Dropdown p="xs">
                     <Group gap={6} mb={4} align="center">
-                      <MagicWandIcon size={14} />
+                      <AppIcon name="wand-2" size={14} />
                       <Text size="xs" fw={700} c="violet.4">
                         {t("magic_prompt.title")}
                       </Text>
@@ -456,7 +456,7 @@ export function GenerateStudio(props?: {
                       onClick={() => ctrl.setMediaType("image")}
                       aria-label={t("aria.mode_image")}
                     >
-                      <ImageIcon size={15} />
+                      <AppIcon name="image" size={15} />
                       {ctrl.mediaType === "image" ? <span>{t("mode_image")}</span> : null}
                     </button>
                     <button
@@ -465,7 +465,7 @@ export function GenerateStudio(props?: {
                       onClick={() => ctrl.setMediaType("video")}
                       aria-label={t("aria.mode_video")}
                     >
-                      <VideoIcon size={15} />
+                      <AppIcon name="video" size={15} />
                       {ctrl.mediaType === "video" ? <span>{t("mode_video")}</span> : null}
                     </button>
                   </div>
@@ -520,7 +520,7 @@ export function GenerateStudio(props?: {
                   >
                     <span>{t("btn_generate")}</span>
                     <span className={classes.generatePointBadge}>
-                      <SparkleIcon size={13} />
+                      <AppIcon name="sparkles" size={13} />
                       <span>{ctrl.estimatedCost}</span>
                     </span>
                   </button>
@@ -551,7 +551,7 @@ export function GenerateStudio(props?: {
                       onClick={() => ctrl.setMediaType("image")}
                       aria-label={t("aria.mode_image")}
                     >
-                      <ImageIcon size={15} />
+                      <AppIcon name="image" size={15} />
                     </button>
                     <button
                       type="button"
@@ -559,7 +559,7 @@ export function GenerateStudio(props?: {
                       onClick={() => ctrl.setMediaType("video")}
                       aria-label={t("aria.mode_video")}
                     >
-                      <VideoIcon size={15} />
+                      <AppIcon name="video" size={15} />
                     </button>
                   </div>
                 </Group>
@@ -580,7 +580,7 @@ export function GenerateStudio(props?: {
                     aria-label={t("aria.magic_prompt")}
                     disabled={isMagicPromptLoading || !hasText}
                   >
-                    <MagicWandIcon size={18} />
+                    <AppIcon name="wand-2" size={18} />
                   </button>
                 ) : null}
               </div>
@@ -593,7 +593,7 @@ export function GenerateStudio(props?: {
               >
                 <span>{t("btn_generate")}</span>
                 <span className={classes.generatePointBadge}>
-                  <SparkleIcon size={13} />
+                  <AppIcon name="sparkles" size={13} />
                   <span>{ctrl.estimatedCost}</span>
                 </span>
               </button>

@@ -19,118 +19,8 @@ import { resolveUploadUrl } from "@/lib/format";
 import { downloadMediaFile } from "@/lib/download-media";
 import { useImageViewer } from "@/hooks/use-image-viewer";
 import { useI18n } from "@/lib/i18n";
+import { AppIcon } from "@/components/app-icon";
 import classes from "./generate-result-modal.module.css";
-
-function DownloadIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-      <polyline points="7 10 12 15 17 10" />
-      <line x1="12" y1="15" x2="12" y2="3" />
-    </svg>
-  );
-}
-
-function ZoomInIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="11" cy="11" r="8" />
-      <line x1="21" y1="21" x2="16.65" y2="16.65" />
-      <line x1="11" y1="8" x2="11" y2="14" />
-      <line x1="8" y1="11" x2="14" y2="11" />
-    </svg>
-  );
-}
-
-function ZoomOutIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="11" cy="11" r="8" />
-      <line x1="21" y1="21" x2="16.65" y2="16.65" />
-      <line x1="8" y1="11" x2="14" y2="11" />
-    </svg>
-  );
-}
-
-function ZoomResetIcon({ size = 14 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-      <path d="M3 3v5h5" />
-    </svg>
-  );
-}
-
-function CopyIcon({ size = 15 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-    </svg>
-  );
-}
-
-function CheckIcon({ size = 15 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="20 6 9 17 4 12" />
-    </svg>
-  );
-}
 
 function formatModalDate(iso?: string | null): string {
   if (!iso) return "-";
@@ -253,7 +143,7 @@ export function GenerateResultModal({
                     className={classes.zoomBtn}
                     aria-label={t("result_modal.zoom_out")}
                   >
-                    <ZoomOutIcon size={15} />
+                    <AppIcon name="zoom-out" size={15} />
                   </button>
                 </Tooltip>
                 <span className={classes.zoomPercent}>{viewer.zoomLevel}%</span>
@@ -265,7 +155,7 @@ export function GenerateResultModal({
                     className={classes.zoomBtn}
                     aria-label={t("result_modal.zoom_in")}
                   >
-                    <ZoomInIcon size={15} />
+                    <AppIcon name="zoom-in" size={15} />
                   </button>
                 </Tooltip>
                 {viewer.isZoomed ? (
@@ -276,7 +166,7 @@ export function GenerateResultModal({
                       className={classes.zoomBtn}
                       aria-label={t("result_modal.zoom_reset")}
                     >
-                      <ZoomResetIcon size={13} />
+                      <AppIcon name="zoom-reset" size={13} />
                     </button>
                   </Tooltip>
                 ) : null}
@@ -309,7 +199,7 @@ export function GenerateResultModal({
                     radius="md"
                     fullWidth
                     mt="xs"
-                    leftSection={<DownloadIcon size={18} />}
+                    leftSection={<AppIcon name="download" size={18} />}
                     className={classes.primaryDownloadBtn}
                   >
                     {t("result_modal.btn_download")}
@@ -369,7 +259,7 @@ export function GenerateResultModal({
                             onClick={copy}
                             aria-label={t("result_modal.copy_prompt_aria")}
                           >
-                            {copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
+                            {copied ? <AppIcon name="check" size={14} /> : <AppIcon name="copy" size={14} />}
                           </ActionIcon>
                         </Tooltip>
                       )}
@@ -432,7 +322,7 @@ export function GenerateResultModal({
                         onClick={copy}
                         aria-label={t("result_modal.copy_id_aria")}
                       >
-                        {copied ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
+                        {copied ? <AppIcon name="check" size={13} /> : <AppIcon name="copy" size={13} />}
                       </ActionIcon>
                     </Tooltip>
                   )}

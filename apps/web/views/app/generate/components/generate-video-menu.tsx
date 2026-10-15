@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Group, Menu, Text, UnstyledButton } from "@mantine/core";
-import { CheckIcon, ClockIcon, ResolutionIcon } from "./generate-icons";
+import { AppIcon } from "@/components/app-icon";
 import { useI18n } from "@/lib/i18n";
 import classes from "./generate-studio.module.css";
 
@@ -20,7 +20,7 @@ export function GenerateDurationMenu({
     <Menu position="top-end" shadow="md" width={140}>
       <Menu.Target>
         <UnstyledButton className={classes.menuBtn} aria-label={t("aria.video_duration")}>
-          <ClockIcon size={14} />
+          <AppIcon name="clock" size={14} />
           <span>{value}</span>
         </UnstyledButton>
       </Menu.Target>
@@ -29,7 +29,7 @@ export function GenerateDurationMenu({
           <Menu.Item
             key={dur}
             onClick={() => onChange(dur)}
-            rightSection={dur === value ? <CheckIcon size={14} /> : null}
+            rightSection={dur === value ? <AppIcon name="check" size={14} /> : null}
           >
             <Text size="sm" fw={dur === value ? 600 : 400}>
               {dur}
@@ -53,7 +53,7 @@ export function GenerateResolutionMenu({
     <Menu position="top-end" shadow="md" width={140}>
       <Menu.Target>
         <UnstyledButton className={classes.menuBtn} aria-label={t("aria.video_resolution")}>
-          <ResolutionIcon size={14} />
+          <AppIcon name="monitor" size={14} />
           <span>{value}</span>
         </UnstyledButton>
       </Menu.Target>
@@ -62,7 +62,7 @@ export function GenerateResolutionMenu({
           <Menu.Item
             key={res}
             onClick={() => onChange(res)}
-            rightSection={res === value ? <CheckIcon size={14} /> : null}
+            rightSection={res === value ? <AppIcon name="check" size={14} /> : null}
           >
             <Text size="sm" fw={res === value ? 600 : 400}>
               {res}

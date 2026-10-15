@@ -26,61 +26,8 @@ import { ErrorAlert } from "@/components/error-alert";
 import { requestJson } from "@/lib/api";
 import { formatDateId, formatIdr } from "@/lib/format";
 import type { AdminInvoiceItem, PaginationMeta } from "@/app/admin/page";
+import { AppIcon } from "@/components/app-icon";
 import classes from "./admin-inbox.module.css";
-
-function DownloadIcon() {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-      <polyline points="7 10 12 15 17 10" />
-      <line x1="12" y1="15" x2="12" y2="3" />
-    </svg>
-  );
-}
-
-function SearchIcon() {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="11" cy="11" r="8" />
-      <line x1="21" y1="21" x2="16.65" y2="16.65" />
-    </svg>
-  );
-}
-
-function RefreshIcon() {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
-    </svg>
-  );
-}
 
 export function AdminInbox({
   items: _items,
@@ -514,7 +461,7 @@ export function AdminInbox({
                 placeholder="Cari kode atau email..."
                 value={search}
                 onChange={(e) => setSearch(e.currentTarget.value)}
-                leftSection={<SearchIcon />}
+                leftSection={<AppIcon name="search" size={14} />}
                 className={classes.searchInput}
               />
               <Button size="xs" variant="light" type="submit">
@@ -559,7 +506,7 @@ export function AdminInbox({
           <Button
             size="xs"
             variant="default"
-            leftSection={<DownloadIcon />}
+            leftSection={<AppIcon name="download" size={14} />}
             onClick={exportCsv}
             disabled={allInvoices.length === 0}
           >
@@ -740,7 +687,7 @@ export function AdminInbox({
                       <Button
                         size="xs"
                         variant="default"
-                        leftSection={isChecking ? undefined : <RefreshIcon />}
+                        leftSection={isChecking ? undefined : <AppIcon name="refresh-cw" size={14} />}
                         loading={isChecking}
                         disabled={busy}
                         onClick={() =>
@@ -902,7 +849,7 @@ export function AdminInbox({
                     <Button
                       size="xs"
                       variant="default"
-                      leftSection={isChecking ? undefined : <RefreshIcon />}
+                      leftSection={isChecking ? undefined : <AppIcon name="refresh-cw" size={14} />}
                       loading={isChecking}
                       disabled={busy}
                       onClick={() =>

@@ -12,12 +12,7 @@ import {
   Text,
   UnstyledButton,
 } from "@mantine/core";
-import {
-  CheckIcon,
-  ClockIcon,
-  ImageIcon,
-  ResolutionIcon,
-} from "./generate-icons";
+import { AppIcon } from "@/components/app-icon";
 import { STUDIO_ASPECTS } from "@/lib/aspect-ratio";
 import type { StudioRef } from "@/hooks/use-generate-studio";
 import { useI18n } from "@/lib/i18n";
@@ -94,7 +89,7 @@ export function GenerateSettingsModal({
             variant="light"
             color="blue"
             fullWidth
-            leftSection={<ImageIcon size={16} />}
+            leftSection={<AppIcon name="image" size={16} />}
             onClick={handleAddRefClick}
           >
             {selectedRefs.length > 0
@@ -158,7 +153,7 @@ export function GenerateSettingsModal({
                     <Text size="sm" fw={isSelected ? 700 : 500} c={isSelected ? "blue.4" : "white"}>
                       {item.value}
                     </Text>
-                    {isSelected ? <CheckIcon size={14} color="#3b82f6" /> : null}
+                    {isSelected ? <AppIcon name="check" size={14} color="#3b82f6" /> : null}
                   </Group>
                   <Group gap="xs" align="center">
                     <div className={classes.previewContainerSm}>
@@ -191,7 +186,7 @@ export function GenerateSettingsModal({
                       className={`${classes.settingsPillBtn} ${videoDuration === dur ? classes.settingsPillBtnActive : ""}`}
                       onClick={() => onVideoDurationChange(dur)}
                     >
-                      <ClockIcon size={13} />
+                      <AppIcon name="clock" size={13} />
                       <span>{dur}</span>
                     </button>
                   ))}
@@ -210,7 +205,7 @@ export function GenerateSettingsModal({
                       className={`${classes.settingsPillBtn} ${videoResolution === res ? classes.settingsPillBtnActive : ""}`}
                       onClick={() => onVideoResolutionChange(res)}
                     >
-                      <ResolutionIcon size={13} />
+                      <AppIcon name="monitor" size={13} />
                       <span>{res}</span>
                     </button>
                   ))}

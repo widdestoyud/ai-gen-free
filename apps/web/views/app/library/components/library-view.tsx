@@ -17,15 +17,7 @@ import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { useLibrary, type LibraryItem, type LibraryTab, isUpscaledImage, isEditedImage } from "@/hooks/use-library";
 import { formatBytes, formatRelativeTime, resolveUploadUrl } from "@/lib/format";
-import {
-  CheckIcon,
-  CloseIcon,
-  FilterSlidersIcon,
-  MediaStackIcon,
-  ReloadIcon,
-  SearchIcon,
-  VideoIcon,
-} from "./library-icons";
+import { AppIcon } from "@/components/app-icon";
 import { useI18n } from "@/lib/i18n";
 import { MediaDetailModal } from "./media-detail-modal";
 import { InpaintEditorModal } from "./inpaint/inpaint-editor-modal";
@@ -81,7 +73,7 @@ export function LibraryView(props?: {
               placeholder={t("toolbar.search_placeholder")}
               value={ctrl.search}
               onChange={(e) => ctrl.setSearch(e.currentTarget.value)}
-              leftSection={<SearchIcon size={15} />}
+              leftSection={<AppIcon name="search" size={15} />}
               rightSection={
                 ctrl.search ? (
                   <ActionIcon
@@ -90,7 +82,7 @@ export function LibraryView(props?: {
                     onClick={() => ctrl.setSearch("")}
                     aria-label={t("toolbar.clear_search")}
                   >
-                    <CloseIcon size={12} />
+                    <AppIcon name="close" size={12} />
                   </ActionIcon>
                 ) : null
               }
@@ -106,7 +98,7 @@ export function LibraryView(props?: {
                 onClick={() => ctrl.refreshLibrary()}
                 disabled={ctrl.isFetching}
               >
-                <ReloadIcon size={16} />
+                <AppIcon name="reload" size={16} />
               </button>
             </Tooltip>
 
@@ -118,7 +110,7 @@ export function LibraryView(props?: {
                   className={classes.iconBtn}
                   aria-label={t("toolbar.options_menu_label")}
                 >
-                  <FilterSlidersIcon size={16} />
+                  <AppIcon name="filter-sliders" size={16} />
                 </button>
               </Menu.Target>
 
@@ -126,13 +118,13 @@ export function LibraryView(props?: {
                 <Menu.Label>{t("toolbar.view_label")}</Menu.Label>
                 <Menu.Item
                   onClick={() => ctrl.setViewMode("grid")}
-                  rightSection={ctrl.viewMode === "grid" ? <CheckIcon size={13} /> : null}
+                  rightSection={ctrl.viewMode === "grid" ? <AppIcon name="check" size={13} /> : null}
                 >
                   {t("toolbar.view_grid")}
                 </Menu.Item>
                 <Menu.Item
                   onClick={() => ctrl.setViewMode("list")}
-                  rightSection={ctrl.viewMode === "list" ? <CheckIcon size={13} /> : null}
+                  rightSection={ctrl.viewMode === "list" ? <AppIcon name="check" size={13} /> : null}
                 >
                   {t("toolbar.view_list")}
                 </Menu.Item>
@@ -142,19 +134,19 @@ export function LibraryView(props?: {
                 <Menu.Label>{t("toolbar.sort_by")}</Menu.Label>
                 <Menu.Item
                   onClick={() => ctrl.setSortBy("date")}
-                  rightSection={ctrl.sortBy === "date" ? <CheckIcon size={13} /> : null}
+                  rightSection={ctrl.sortBy === "date" ? <AppIcon name="check" size={13} /> : null}
                 >
                   {t("toolbar.sort_date")}
                 </Menu.Item>
                 <Menu.Item
                   onClick={() => ctrl.setSortBy("name")}
-                  rightSection={ctrl.sortBy === "name" ? <CheckIcon size={13} /> : null}
+                  rightSection={ctrl.sortBy === "name" ? <AppIcon name="check" size={13} /> : null}
                 >
                   {t("toolbar.sort_name")}
                 </Menu.Item>
                 <Menu.Item
                   onClick={() => ctrl.setSortBy("size")}
-                  rightSection={ctrl.sortBy === "size" ? <CheckIcon size={13} /> : null}
+                  rightSection={ctrl.sortBy === "size" ? <AppIcon name="check" size={13} /> : null}
                 >
                   {t("toolbar.sort_size")}
                 </Menu.Item>
@@ -164,13 +156,13 @@ export function LibraryView(props?: {
                 <Menu.Label>{t("toolbar.order_label")}</Menu.Label>
                 <Menu.Item
                   onClick={() => ctrl.setSortOrder("newest")}
-                  rightSection={ctrl.sortOrder === "newest" ? <CheckIcon size={13} /> : null}
+                  rightSection={ctrl.sortOrder === "newest" ? <AppIcon name="check" size={13} /> : null}
                 >
                   {t("toolbar.order_newest")}
                 </Menu.Item>
                 <Menu.Item
                   onClick={() => ctrl.setSortOrder("oldest")}
-                  rightSection={ctrl.sortOrder === "oldest" ? <CheckIcon size={13} /> : null}
+                  rightSection={ctrl.sortOrder === "oldest" ? <AppIcon name="check" size={13} /> : null}
                 >
                   {t("toolbar.order_oldest")}
                 </Menu.Item>
@@ -180,19 +172,19 @@ export function LibraryView(props?: {
                 <Menu.Label>{t("toolbar.show_only")}</Menu.Label>
                 <Menu.Item
                   onClick={() => ctrl.setShowOnly("all")}
-                  rightSection={ctrl.showOnly === "all" ? <CheckIcon size={13} /> : null}
+                  rightSection={ctrl.showOnly === "all" ? <AppIcon name="check" size={13} /> : null}
                 >
                   {t("toolbar.show_all")}
                 </Menu.Item>
                 <Menu.Item
                   onClick={() => ctrl.setShowOnly("images")}
-                  rightSection={ctrl.showOnly === "images" ? <CheckIcon size={13} /> : null}
+                  rightSection={ctrl.showOnly === "images" ? <AppIcon name="check" size={13} /> : null}
                 >
                   {t("toolbar.show_images")}
                 </Menu.Item>
                 <Menu.Item
                   onClick={() => ctrl.setShowOnly("videos")}
-                  rightSection={ctrl.showOnly === "videos" ? <CheckIcon size={13} /> : null}
+                  rightSection={ctrl.showOnly === "videos" ? <AppIcon name="check" size={13} /> : null}
                 >
                   {t("toolbar.show_videos")}
                 </Menu.Item>
@@ -331,7 +323,11 @@ export function LibraryView(props?: {
                     />
                   )}
                   <div className={classes.overlayIcon}>
-                    {isVideo ? <VideoIcon /> : <MediaStackIcon />}
+                    {isVideo ? (
+                      <AppIcon name="video" size={15} />
+                    ) : (
+                      <AppIcon name="layers" size={15} />
+                    )}
                   </div>
                   {isUpscaledImage(item) ? (
                     <div className={classes.upscaleBadgeOverlay}>

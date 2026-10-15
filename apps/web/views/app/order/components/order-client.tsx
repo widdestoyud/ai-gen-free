@@ -31,45 +31,11 @@ import { buildPlanFromPackage } from "@/lib/pricing-packages";
 import { requestJson } from "@/lib/api";
 import { formatDateId, formatIdr } from "@/lib/format";
 import { usePayment } from "@/hooks/use-payment";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/query-keys";
 import type { Invoice, Package } from "../types";
+import { AppIcon } from "@/components/app-icon";
 import classes from "./order-client.module.css";
-
-function DownloadIcon() {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-      <polyline points="7 10 12 15 17 10" />
-      <line x1="12" y1="15" x2="12" y2="3" />
-    </svg>
-  );
-}
-
-function SearchIcon() {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="11" cy="11" r="8" />
-      <line x1="21" y1="21" x2="16.65" y2="16.65" />
-    </svg>
-  );
-}
 
 export function OrderClient(props: {
   packages: Package[];
@@ -86,6 +52,7 @@ export function OrderClient(props: {
 }) {
   const { t } = useI18n("order");
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -163,6 +130,9 @@ export function OrderClient(props: {
       return;
     }
 
+    void queryClient.invalidateQueries({ queryKey: queryKeys.orderInvoices() });
+    void queryClient.refetchQueries({ queryKey: queryKeys.orderInvoices() });
+
     const selectedPkg = props.packages.find((p) => p.id === packageId);
     const invoiceId = result.data.id;
     const invoiceCode = result.data.uniqueCode;
@@ -228,21 +198,34 @@ export function OrderClient(props: {
       setError(result.message);
       return;
     }
+    void queryClient.invalidateQueries({ queryKey: queryKeys.orderInvoices() });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.billingLedger() });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.wallet() });
     setUploadInvoice(null);
     setSelectedFile(null);
     router.refresh();
   }
 
   const handlePayGateway = useCallback(
-    async (invoiceId: string, _invoiceCode: string) => {
+    async (invoiceId: string, invoiceCode: string) => {
       setError("");
       clearPaymentError();
       setPayingInvoiceId(invoiceId);
       const payRes = await initiatePayment(invoiceId);
+
+      // Skenario 1: Midtrans Snap Popup
+      if (payRes?.tokenId || (payRes?.frontendConfig?.driver === "midtrans" && !payRes.paymentUrl)) {
+        setSnapInvoice({ id: invoiceId, code: invoiceCode });
+        setPayingInvoiceId(null);
+        return;
+      }
+
+      // Skenario 2: Redirect URL (DOKU, DANA, Xendit, etc.)
       if (payRes?.paymentUrl) {
         window.location.replace(payRes.paymentUrl);
         return;
       }
+
       setPayingInvoiceId(null);
       if (!payRes) {
         setError("Gagal memulai pembayaran online. Silakan coba lagi.");
@@ -264,6 +247,8 @@ export function OrderClient(props: {
       setError(result.message);
       return;
     }
+    void queryClient.invalidateQueries({ queryKey: queryKeys.orderInvoices() });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.wallet() });
     setCancelingInvoice(null);
     router.refresh();
   }
@@ -352,7 +337,7 @@ export function OrderClient(props: {
               buttonLabel={t("btn_select_package", { name: plan.name })}
               disabled={busy}
               onSelect={(id) => {
-                router.push(`/checkout?packageId=${id}`);
+                router.push(`/checkout?packageId=${id}&from=order`);
               }}
             />
           );
@@ -382,12 +367,12 @@ export function OrderClient(props: {
               placeholder={t("search_placeholder")}
               value={search}
               onChange={(e) => setSearch(e.currentTarget.value)}
-              leftSection={<SearchIcon />}
+              leftSection={<AppIcon name="search" size={14} />}
             />
             <Button
               size="xs"
               variant="default"
-              leftSection={<DownloadIcon />}
+              leftSection={<AppIcon name="download" size={14} />}
               onClick={exportCsv}
               disabled={filteredInvoices.length === 0}
             >
@@ -420,9 +405,9 @@ export function OrderClient(props: {
               const isPaid = inv.status === "paid";
               const isAwaiting = inv.status === "awaiting_review";
               const isRejected = inv.status === "rejected";
-              const hasGatewaySession = inv.gateway?.paymentUrl && inv.gateway?.expiredAt;
-              const gatewayExpired = hasGatewaySession && new Date(inv.gateway!.expiredAt!) < new Date();
-              const isExpired = inv.status === "expired" || gatewayExpired;
+              const hasGatewaySession = Boolean(inv.gateway?.paymentUrl && inv.gateway?.expiredAt);
+              const gatewaySessionValid = hasGatewaySession && new Date(inv.gateway!.expiredAt!) > new Date();
+              const isExpired = inv.status === "expired";
               const isUnpaid = inv.status === "unpaid" && !isExpired;
               const canPay = (isUnpaid || isRejected) && !isExpired;
               const canCancel = (isUnpaid || isRejected || isAwaiting) && !isExpired;
@@ -530,7 +515,7 @@ export function OrderClient(props: {
                           >
                             {isPaying
                               ? t("processing")
-                              : hasGatewaySession && !gatewayExpired
+                              : gatewaySessionValid
                                 ? t("continue_online")
                                 : t("btn_pay_online", { gateway: onlineGatewayLabel })}
                           </Button>
@@ -587,9 +572,9 @@ export function OrderClient(props: {
               const isPaid = inv.status === "paid";
               const isAwaiting = inv.status === "awaiting_review";
               const isRejected = inv.status === "rejected";
-              const hasGatewaySession = inv.gateway?.paymentUrl && inv.gateway?.expiredAt;
-              const gatewayExpired = hasGatewaySession && new Date(inv.gateway!.expiredAt!) < new Date();
-              const isExpired = inv.status === "expired" || gatewayExpired;
+              const hasGatewaySession = Boolean(inv.gateway?.paymentUrl && inv.gateway?.expiredAt);
+              const gatewaySessionValid = hasGatewaySession && new Date(inv.gateway!.expiredAt!) > new Date();
+              const isExpired = inv.status === "expired";
               const isUnpaid = inv.status === "unpaid" && !isExpired;
               const canPay = (isUnpaid || isRejected) && !isExpired;
               const canCancel = (isUnpaid || isRejected || isAwaiting) && !isExpired;
@@ -706,7 +691,7 @@ export function OrderClient(props: {
                             leftSection={isPaying ? <Loader size="xs" /> : null}
                             onClick={() => handlePayGateway(inv.id, inv.uniqueCode)}
                           >
-                            {isPaying ? t("processing") : t("btn_pay_online", { gateway: onlineGatewayLabel })}
+                            {isPaying ? t("processing") : gatewaySessionValid ? t("continue_online") : t("btn_pay_online", { gateway: onlineGatewayLabel })}
                           </Button>
                         ) : null}
 
@@ -1218,19 +1203,24 @@ export function OrderClient(props: {
           opened={Boolean(snapInvoice)}
           onClose={() => {
             setSnapInvoice(null);
+            void queryClient.invalidateQueries({ queryKey: queryKeys.orderInvoices() });
             router.refresh();
           }}
           invoiceId={snapInvoice.id}
           invoiceCode={snapInvoice.code}
           onSuccess={() => {
             setSnapInvoice(null);
+            void queryClient.invalidateQueries({ queryKey: queryKeys.orderInvoices() });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.wallet() });
             router.refresh();
           }}
           onPending={() => {
             setSnapInvoice(null);
+            void queryClient.invalidateQueries({ queryKey: queryKeys.orderInvoices() });
             router.refresh();
           }}
           onError={() => {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.orderInvoices() });
             router.refresh();
           }}
         />
