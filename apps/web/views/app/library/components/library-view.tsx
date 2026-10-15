@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   ActionIcon,
   Button,
+  Group,
   Menu,
   Progress,
   Skeleton,
@@ -326,7 +327,7 @@ export function LibraryView(props?: {
                     {isVideo ? (
                       <AppIcon name="video" size={15} />
                     ) : (
-                      <AppIcon name="layers" size={15} />
+                      <AppIcon name="image" size={15} />
                     )}
                   </div>
                   {isUpscaledImage(item) ? (
@@ -424,7 +425,10 @@ export function LibraryView(props?: {
                     />
                   )}
                   <Stack gap={2} className={classes.listTextCol}>
-                    <div className={classes.listTitle}>{title}</div>
+                    <Group gap={6} wrap="nowrap" align="center">
+                      <AppIcon name={isVideo ? "video" : "image"} size={14} color="#94a3b8" />
+                      <div className={classes.listTitle}>{title}</div>
+                    </Group>
                     <div className={classes.listSub}>{item.prompt || item.alias || item.id}</div>
                   </Stack>
                 </div>
