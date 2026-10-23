@@ -17,7 +17,7 @@ doc_type: moc
 - [[02-auth/Interview-JobDesk|02-auth (Autentikasi & Pengguna)]] — Alur login/register email & password, verifikasi OTP, reset password, session NextAuth, profil pengguna, dan admin user management.
 - [[03-order/Interview-JobDesk|03-order (Katalog Paket & Pembayaran)]] — Katalog paket koin, checkout & pembuatan invoice, integrasi payment gateway (Midtrans, DOKU, Dana, Xendit), upload bukti transfer manual, dan konfigurasi pembayaran.
 - [[04-billing/Interview-JobDesk|04-billing (Dompet Koin & Ledger)]] — Manajemen saldo koin pengguna, ledger mutasi transaksi, kurasi persetujuan/pembatalan invoice admin, dan notifikasi transaksi.
-- [[05-generate/Interview-JobDesk|05-generate (Studio AI & Eksekusi Job)]] — Antarmuka Studio AI generate, inpainting, katalog model AI (Siray & Fal.ai), antrean job BullMQ / worker, galeri media library, dan magic prompt.
+- [[05-generate-library/Interview-JobDesk|05-generate (Studio AI & Eksekusi Job)]] — Antarmuka Studio AI generate, inpainting, katalog model AI (Siray & Fal.ai), antrean job BullMQ / worker, galeri media library, dan magic prompt.
 - [[Guardian-Sandwich|Alur Proses SDLC Guardian Sandwich]] — Panduan orkestrasi 7 peran SDLC bersama 5 guardian fitur melalui gerbang Pre-Flight dan Post-Flight.
 
 ## Referensi Dokumen Pendukung
