@@ -118,8 +118,11 @@ Endpoint milik guardian fitur lain yang dipanggil oleh halaman/komponen Auth:
 
 ## BE-only
 
-Fungsi internal backend dan service domain tanpa ekspos rute HTTP langsung ke publik:
+Fungsi internal backend, service domain, dan rute backend tanpa ekspos langsung ke frontend publik:
 
+- `/admin/customer/list` (`apps/api/src/routes/admin.ts:256`): Rute alias backend Fastify `GET /admin/customer/list` untuk `GET /admin/users` (`handleListUsers`) dalam direktori manajemen akun pengguna.
+- `/admin/register` (`apps/api/src/routes/admin.ts:109`): Rute registrasi backend admin awal `POST /admin/register` internal tanpa tantangan OTP (`handleAdminRegister`).
+- `/customer/change-password` (`apps/api/src/routes/auth.ts:534`): Rute alias backend Fastify `POST /customer/change-password` untuk `POST /customer/password-change` (`handleChangePassword`).
 - `createSingleSession` (`apps/api/src/auth/service.ts:72-103`): Transaksi atomik pembersihan sesi lama dan pembuatan sesi tunggal baru dengan row-lock `FOR UPDATE`.
 - `ensureNotLoggedIn` (`apps/api/src/auth/service.ts:160-195`): Pengecekan pra-kondisi untuk menolak login ganda dengan melempar exception `A019` (HTTP 409).
 - `findUserOrThrow` (`apps/api/src/auth/service.ts:142-152`): Helper verifikasi keberadaan pengguna yang melempar error `A018` (HTTP 404).

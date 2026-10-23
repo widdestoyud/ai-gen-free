@@ -5,14 +5,20 @@ Kita **tidak** menyalin 33 stage + 14 agen AWS ke repo ini. Slice MVP dipetakan 
 
 ## Pemetaan agen
 
-| Agen proyek | Analog AIDLC | Stage yang dipegang |
-|---|---|---|
-| `orchestrator` | Conductor `/aidlc` | Routing, gerbang, audit |
-| `po` | `aidlc-product-agent` | Intent, stories, acceptance |
-| `sa` | `aidlc-architect-agent` | Domain, kontrak, ADR, units |
-| `be` | `aidlc-developer-agent` (backend units) | Construction API/worker |
-| `fe` | `aidlc-developer-agent` (frontend units) | Construction web |
-| `qa` | `aidlc-quality-agent` | Tes, NFR, fail-closed |
+| Agen proyek | Analog AIDLC | Stage yang dipegang | Skill Antigravity |
+|---|---|---|---|
+| `orchestrator` | Conductor `/aidlc` | Routing, gerbang, audit | `.agents/skills/sdlc-orchestrator` |
+| `po` | `aidlc-product-agent` | Intent, stories, acceptance | `.agents/skills/sdlc-po` |
+| `sa` | `aidlc-architect-agent` | Domain, kontrak, ADR, units | `.agents/skills/sdlc-sa` |
+| `be` | `aidlc-developer-agent` (backend units) | Construction API/worker | `.agents/skills/sdlc-be` |
+| `fe` | `aidlc-developer-agent` (frontend units) | Construction web | `.agents/skills/sdlc-fe` |
+| `qa` | `aidlc-quality-agent` | Tes, NFR, fail-closed | `.agents/skills/sdlc-qa` |
+| `doc` | `aidlc-documentation-agent` | Sinkronisasi dokumen, ADR, Vault | `.agents/skills/sdlc-doc` |
+| `guardian-home` | Feature Guardian | Invariant & boundary Home/Telemetry | `.agents/skills/guardian-home` |
+| `guardian-auth` | Feature Guardian | Invariant & boundary Auth/User | `.agents/skills/guardian-auth` |
+| `guardian-order` | Feature Guardian | Invariant & boundary Order/Payment | `.agents/skills/guardian-order` |
+| `guardian-billing` | Feature Guardian | Invariant & boundary Billing/Wallet | `.agents/skills/guardian-billing` |
+| `guardian-generate` | Feature Guardian | Invariant & boundary Generate/Library | `.agents/skills/guardian-generate` |
 
 Agen AIDLC lain (design, compliance, aws-platform, ops) **tidak** diaktifkan sampai ada kebutuhan. Jangan menambah role tanpa ADR.
 
@@ -32,7 +38,15 @@ BE dan FE paralel **hanya** jika kontrak SA beku dan file ownership tidak bertab
 
 ## Cara menjalankan
 
-### Grok (kanonik di repo ini)
+### Antigravity (kanonik)
+
+Pintu masuk tunggal:
+```
+/sdlc-orchestrator
+```
+Conductor `.agents/skills/sdlc-orchestrator` mengorkestrasi mode TANYA, RCA, dan UBAH mengikuti alur [Guardian Sandwich](../docs/knowledge/90-sdlc/Guardian-Sandwich.md) dengan mendelegasikan tugas ke subagent spesialis SDLC dan guardian fitur terkait.
+
+### Grok
 
 ```
 /workflow aidlc-mvp

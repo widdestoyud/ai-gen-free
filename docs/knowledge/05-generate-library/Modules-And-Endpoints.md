@@ -166,8 +166,17 @@ Daftar endpoint milik guardian lain yang dibutuhkan oleh alur domain `generate`:
 
 ## BE-only
 
-Fungsi internal backend dan worker yang beroperasi tanpa jalur langsung dari peramban klien:
+Fungsi internal backend, worker, dan rute backend tanpa ekspos langsung dari antarmuka peramban klien:
 
+- `/admin/model/:provider/list` (`apps/api/src/routes/admin.ts:646`): Rute backend Fastify `GET /admin/model/:provider/list` untuk menampilkan daftar model per provider upstream bagi administrator.
+- `/admin/model/:modelCatalogId` (`apps/api/src/routes/admin.ts:683-684`): Rute backend Fastify `PATCH`/`PUT /admin/model/:modelCatalogId` untuk pembaruan konfigurasi model katalog spesifik.
+- `/admin/models/:modelCatalogId` (`apps/api/src/routes/admin.ts:685-686`): Rute alias backend Fastify `PATCH`/`PUT /admin/models/:modelCatalogId` untuk pembaruan konfigurasi model katalog spesifik.
+- `/chat/completions` (`apps/api/src/routes/jobs.ts:269`): Rute backend `POST /chat/completions` antarmuka chat kompatibel API pihak ketiga (`handleChatGenerate`).
+- `/customer/chat/sessions/:sessionId` (`apps/api/src/routes/jobs.ts:286-305`): Rute backend `GET` dan `DELETE /customer/chat/sessions/:sessionId` pengelolaan sesi obrolan teks pengguna (`getChatSessionForUser`, `deleteChatSessionForUser`).
+- `/generate/inpaint` (`apps/api/src/routes/jobs.ts:196`): Rute backend `POST /generate/inpaint` untuk inferensi image inpainting/edit (`handleInpaintGenerate`).
+- `/generate/inpaint/:modelSlug` (`apps/api/src/routes/jobs.ts:197`): Rute backend `POST /generate/inpaint/:modelSlug` untuk inferensi inpaint spesifik model slug (`handleInpaintGenerate`).
+- `/generate/inpaint-qwen` (`apps/api/src/routes/jobs.ts:194`): Rute backend `POST /generate/inpaint-qwen` untuk inferensi inpaint model visual Qwen (`handleInpaintGenerate`).
+- `/generate/inpaint-zit` (`apps/api/src/routes/jobs.ts:195`): Rute backend `POST /generate/inpaint-zit` untuk inferensi inpaint model ZIT (`handleInpaintGenerate`).
 - `submitJob` (`apps/api/src/jobs/service.ts:13-162`): Orkestrator backend penerima pembuatan pekerjaan yang menjalankan validasi idempotensi, proteksi cooldown, lock dompet, pembuatan entri `Job` queued, dan hold kredit koin.
 - `listCustomerLibrary` (`apps/api/src/jobs/service.ts:258-450`): Kueri gabungan data `Job` dan `Upload` dengan pemilahan Spicy Mode, paginasi limit/offset, dan filter pencarian fleksibel.
 - `processGenerateJob` (`apps/worker/src/process-job.ts:116-415`): Runner worker BullMQ utama yang mengeksekusi inferensi provider, optimasi bita citra, capture kredit saat sukses, atau release kredit saat gagal.

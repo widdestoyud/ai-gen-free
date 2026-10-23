@@ -5,6 +5,7 @@ Sumber kebenaran: [`AGENTS.md`](../../AGENTS.md). File di folder ini, `.grok/rul
 | Tool | Lokasi |
 |---|---|
 | Semua | `AGENTS.md`, `apps/web/AGENTS.md`, `apps/api/AGENTS.md` |
+| Antigravity | `.agents/skills/` (sdlc-*, guardian-*) + `AGENTS.md` |
 | Kiro | `.kiro/steering/*.md` |
 | Grok | `.grok/rules/*.md` + `.grok/agents/` |
 | Cursor | `.cursor/rules/*.mdc` |
