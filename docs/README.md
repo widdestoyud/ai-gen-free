@@ -4,6 +4,7 @@ Indeks untuk manusia dan agen AI. Baca `AGENTS.md` di root dulu.
 
 | Dokumen | Isi |
 |---|---|
+| [knowledge/00-MOC.md](./knowledge/00-MOC.md) | Vault Obsidian guardian per fitur (buka folder docs/knowledge di Obsidian) |
 | [architecture.md](./architecture.md) | Sistem, batas aplikasi, alur, Docker |
 | [adr/](./adr/) | Keputusan arsitektur yang dikunci (termasuk NextAuth, Mantine) |
 | [../.kiro/steering/](../.kiro/steering/) | Steering Kiro (dan ringkasan stack) |

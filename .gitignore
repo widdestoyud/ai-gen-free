@@ -32,3 +32,9 @@ postman/**/*.yml
 scratch_dana_uat/
 scratch_dana_uat
 *scratch_dana_uat*
+
+# Brainstorm visual companion
+.superpowers/
+# Obsidian: state lokal per pengguna
+docs/knowledge/.obsidian/workspace*.json
+docs/knowledge/.obsidian/cache

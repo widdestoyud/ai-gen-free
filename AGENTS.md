@@ -10,14 +10,15 @@ Steering per-tool **menunjuk ke file ini**. Jangan mengarang aturan baru yang be
 
 1. `AGENTS.md` (file ini)
 2. `docs/README.md` — peta dokumen
-3. `docs/architecture.md` — sistem
-4. `docs/adr/` — keputusan yang **sudah dikunci**
-5. `prisma/schema.prisma` — sumber kebenaran data
-6. `aidlc/README.md` — SDLC, orchestrator, PO/SA/BE/FE/QA
-7. `docs/strategy/business-strategy-references.md` & `docs/strategy/business-strategy-plan.md` — basis pengetahuan bisnis, marketing, sales & rencana strategi real
-8. `docs/github/milestones.md` — papan M0–M5
-9. `docs/catatan-risiko-hukum-platform.md` — batas produk, bukan nasihat hukum
-10. Scoped: `apps/web/AGENTS.md`, `apps/api/AGENTS.md` jika menyentuh folder itu
+3. `docs/knowledge/00-MOC.md` — peta pemilik fitur & Vault guardian
+4. `docs/architecture.md` — sistem
+5. `docs/adr/` — keputusan yang **sudah dikunci**
+6. `prisma/schema.prisma` — sumber kebenaran data
+7. `aidlc/README.md` — SDLC, orchestrator, PO/SA/BE/FE/QA
+8. `docs/strategy/business-strategy-references.md` & `docs/strategy/business-strategy-plan.md` — basis pengetahuan bisnis, marketing, sales & rencana strategi real
+9. `docs/github/milestones.md` — papan M0–M5
+10. `docs/catatan-risiko-hukum-platform.md` — batas produk, bukan nasihat hukum
+11. Scoped: `apps/web/AGENTS.md`, `apps/api/AGENTS.md` jika menyentuh folder itu
 
 Jangan mengarang ulang arsitektur. Jika ingin mengubah keputusan di `docs/adr/`, buat ADR baru yang mencabut yang lama. Jangan diam-diam menyimpang.
 
@@ -61,12 +62,26 @@ Jangan mengarang ulang arsitektur. Jika ingin mengubah keputusan di `docs/adr/`,
 
 ## SDLC (AIDLC slice)
 
-Conductor: `.grok/agents/orchestrator.md`  
-Spesialis: `po`, `sa`, `be`, `fe`, `qa`  
-Workflow Grok: `/workflow aidlc-mvp` dengan `intent` (contoh `M1-auth`)  
-Diagram: `docs/archify/html/aidlc.workflow.html`
+Conductor: `.agents/skills/sdlc-orchestrator` (Antigravity, pintu masuk tunggal)  
 
-Orchestrator **tidak** menulis kode produk. Construction hanya setelah gerbang manusia pada artefak PO+SA. QA fail-closed.
+Guardians:
+- `guardian-home` (Halaman landing, beranda publik, catalog preview, model showcases, dan observabilitas dasar)
+- `guardian-auth` (Registrasi, verifikasi email, login, OTP tantangan, sesi tunggal, profil, reset sandi, auth admin)
+- `guardian-order` (Katalog paket koin, checkout tagihan, integrasi gateway, webhook pembayaran, upload bukti transfer)
+- `guardian-billing` (Ledger saldo koin, hold/capture/release job AI, kedaluwarsa invoice, rekonsiliasi, kurasi transfer manual)
+- `guardian-generate` (Studio inferensi AI, antrian worker, cooldown pasca-sukses, library media, retensi berkas)
+
+Spesialis:
+- `sdlc-po` (Product Owner — intent, stories, acceptance)
+- `sdlc-sa` (System Architect — domain, kontrak, ADR, units)
+- `sdlc-be` (Backend Developer — implementasi API, worker, database, packages)
+- `sdlc-fe` (Frontend Developer — implementasi Next.js, views, components, hooks Mantine)
+- `sdlc-qa` (Quality Assurance — verifikasi tes, NFR, fail-closed)
+- `sdlc-doc` (Documentation — sinkronisasi dokumentasi, ADR, dan Vault Obsidian)
+
+Alur: [Guardian Sandwich](docs/knowledge/90-sdlc/Guardian-Sandwich.md) (Pre-Flight Guardian → PO → SA → Gerbang Manusia 1 → BE → FE → QA → Post-Flight Guardian → Gerbang Manusia 2 → Doc).
+
+Orchestrator **tidak** menulis kode produk. Construction hanya setelah gerbang manusia pada artefak PO+SA. QA fail-closed. Verdict guardian advisory; keputusan di gerbang manusia.
 
 ## Diagram Archify
 
