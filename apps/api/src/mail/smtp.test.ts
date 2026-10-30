@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveDkimConfig } from "./smtp.js";
+import { resolveDkimConfig, renderEmailLayout, createSmtpMailer } from "./smtp.js";
 
 test("resolveDkimConfig: returns undefined when DKIM env vars are not set", () => {
   const origDomain = process.env.DKIM_DOMAIN_NAME;
@@ -37,3 +37,38 @@ test("resolveDkimConfig: returns valid DKIMOptions with normalized newlines when
     if (origKey) process.env.DKIM_PRIVATE_KEY = origKey; else delete process.env.DKIM_PRIVATE_KEY;
   }
 });
+
+test("smtp: email layout does not contain opacity:0 spam trigger in preheader", () => {
+  const html = renderEmailLayout({
+    title: "Test Title",
+    preheader: "Kode verifikasi: 123456",
+    contentHtml: "<p>Konten</p>",
+  });
+  assert.ok(!html.includes("opacity: 0"));
+  assert.ok(!html.includes("opacity:0"));
+  assert.ok(html.includes("display: none"));
+  assert.ok(html.includes("font-size: 1px"));
+});
+
+test("smtp: sendOtp uses standardized Indonesian subject and RFC 5322 headers", async () => {
+  let sentOptions: any = null;
+  const mockTransporter: any = {
+    async sendMail(opts: any) {
+      sentOptions = opts;
+      return { messageId: "mock-id" };
+    },
+  };
+
+  const mailer = createSmtpMailer(mockTransporter);
+  await mailer.sendOtp("user@gmail.com", "882910");
+
+  assert.ok(sentOptions);
+  assert.equal(sentOptions.to, "user@gmail.com");
+  assert.equal(sentOptions.subject, "Kode Verifikasi Masuk - SatuLabs");
+  assert.equal(sentOptions.replyTo, "support@satulabs.id");
+  assert.ok(sentOptions.messageId.endsWith("@satulabs.id>"));
+  assert.ok(sentOptions.messageId.startsWith("<auth-"));
+  assert.ok(sentOptions.html.includes("Kode Verifikasi Masuk"));
+  assert.ok(!sentOptions.html.includes("Login Verification Code"));
+});
+

@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import nodemailer from "nodemailer";
 import type { EmailPort } from "@ai-gen-free/core";
 
@@ -8,7 +9,7 @@ function smtpSecure(): boolean {
   return Number(process.env.SMTP_PORT ?? 1025) === 465;
 }
 
-function renderEmailLayout({
+export function renderEmailLayout({
   title,
   preheader,
   contentHtml,
@@ -25,7 +26,7 @@ function renderEmailLayout({
   <title>${title}</title>
 </head>
 <body style="margin: 0; padding: 32px 16px; background-color: #0d0f14; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; color: #f1f5f9;">
-  <div style="display: none; max-height: 0px; overflow: hidden; opacity: 0;">
+  <div style="display: none; max-height: 0px; overflow: hidden; font-size: 1px; line-height: 1px; color: #0d0f14; mso-hide: all;">
     ${preheader}
   </div>
   <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 520px; margin: 0 auto; background-color: #151821; border: 1px solid #23293a; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
@@ -89,11 +90,15 @@ export function resolveDkimConfig(): DkimConfig | undefined {
   };
 }
 
-export function createSmtpMailer(): EmailPort {
+function generateAuthMessageId(tag: string): string {
+  return `<auth-${tag}-${Date.now()}-${crypto.randomUUID().slice(0, 12)}@satulabs.id>`;
+}
+
+export function createSmtpMailer(customTransporter?: nodemailer.Transporter): EmailPort {
   const user = process.env.SMTP_USER;
   const pass = process.env.SMTP_PASS;
   const dkim = resolveDkimConfig();
-  const transporter = nodemailer.createTransport({
+  const transporter = customTransporter ?? nodemailer.createTransport({
     host: process.env.SMTP_HOST ?? "127.0.0.1",
     port: Number(process.env.SMTP_PORT ?? 1025),
     secure: smtpSecure(),
@@ -101,13 +106,14 @@ export function createSmtpMailer(): EmailPort {
     ...(dkim ? { dkim } : {}),
   });
   const from = process.env.SMTP_FROM ?? '"SatuLabs" <noreply@satulabs.id>';
+  const replyTo = process.env.SMTP_REPLY_TO ?? "support@satulabs.id";
 
   return {
     async sendOtp(email, code) {
-      const title = "Login Verification Code - SatuLabs";
+      const title = "Kode Verifikasi Masuk - SatuLabs";
       const preheader = `Kode verifikasi masuk Anda: ${code}`;
       const contentHtml = `
-        <h1 style="color: #38bdf8; font-size: 24px; font-weight: 700; margin: 0 0 20px 0; letter-spacing: -0.01em;">Login Verification Code</h1>
+        <h1 style="color: #38bdf8; font-size: 24px; font-weight: 700; margin: 0 0 20px 0; letter-spacing: -0.01em;">Kode Verifikasi Masuk</h1>
         <p style="margin: 0 0 12px 0; font-size: 15px; color: #e2e8f0; line-height: 1.6;">Halo,</p>
         <p style="margin: 0 0 20px 0; font-size: 15px; color: #cbd5e1; line-height: 1.6;">
           Untuk melanjutkan proses masuk ke akun <strong>SatuLabs</strong> Anda, silakan gunakan One-Time Password (OTP) berikut:
@@ -128,8 +134,10 @@ export function createSmtpMailer(): EmailPort {
       await transporter.sendMail({
         from,
         to: email,
+        replyTo,
+        messageId: generateAuthMessageId("otp"),
         subject: title,
-        text: `Login Verification Code - SatuLabs\n\nKode OTP kamu: ${code}\nBerlaku 10 menit. Jangan bagikan kode ini kepada siapa pun.\n\nJika ini bukan Anda, abaikan email ini.`,
+        text: `Kode Verifikasi Masuk - SatuLabs\n\nKode verifikasi masuk Anda: ${code}\nBerlaku 10 menit. Jangan bagikan kode ini kepada siapa pun.\n\nJika ini bukan Anda, abaikan email ini.`,
         html: renderEmailLayout({ title, preheader, contentHtml }),
       });
     },
@@ -165,6 +173,8 @@ export function createSmtpMailer(): EmailPort {
       await transporter.sendMail({
         from,
         to: email,
+        replyTo,
+        messageId: generateAuthMessageId("verify"),
         subject: title,
         text: `Terima kasih telah mendaftar di SatuLabs.\n\nSilakan verifikasi email Anda dengan mengeklik tautan berikut:\n${link}\n\nAtau gunakan kode verifikasi: ${token}\n\nTautan ini berlaku 24 jam.`,
         html: renderEmailLayout({ title, preheader, contentHtml }),
@@ -199,6 +209,8 @@ export function createSmtpMailer(): EmailPort {
       await transporter.sendMail({
         from,
         to: email,
+        replyTo,
+        messageId: generateAuthMessageId("reset"),
         subject: title,
         text: `Reset kata sandi SatuLabs\n\nKlik tautan berikut untuk membuat kata sandi baru:\n${link}\n\nTautan ini berlaku terbatas. Jika Anda tidak meminta reset, abaikan email ini.`,
         html: renderEmailLayout({ title, preheader, contentHtml }),
