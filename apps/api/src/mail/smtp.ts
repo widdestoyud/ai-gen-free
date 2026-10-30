@@ -68,14 +68,37 @@ function renderEmailLayout({
 </html>`;
 }
 
+export interface DkimConfig {
+  domainName: string;
+  keySelector: string;
+  privateKey: string;
+}
+
+export function resolveDkimConfig(): DkimConfig | undefined {
+  const domainName = process.env.DKIM_DOMAIN_NAME?.trim();
+  const keySelector = process.env.DKIM_KEY_SELECTOR?.trim() ?? "mail";
+  const rawKey = process.env.DKIM_PRIVATE_KEY?.trim();
+
+  if (!domainName || !rawKey) return undefined;
+
+  const privateKey = rawKey.includes("\\n") ? rawKey.replace(/\\n/g, "\n").trim() : rawKey.trim();
+  return {
+    domainName,
+    keySelector,
+    privateKey,
+  };
+}
+
 export function createSmtpMailer(): EmailPort {
   const user = process.env.SMTP_USER;
   const pass = process.env.SMTP_PASS;
+  const dkim = resolveDkimConfig();
   const transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST ?? "127.0.0.1",
     port: Number(process.env.SMTP_PORT ?? 1025),
     secure: smtpSecure(),
     auth: user && pass ? { user, pass } : undefined,
+    ...(dkim ? { dkim } : {}),
   });
   const from = process.env.SMTP_FROM ?? '"SatuLabs" <noreply@satulabs.id>';
 

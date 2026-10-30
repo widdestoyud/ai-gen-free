@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
-    "test": "tsx --test src/jobs/params.test.ts src/jobs/catalog.test.ts src/jobs/siray-generate.test.ts src/jobs/fal-generate.test.ts src/jobs/output.test.ts src/admin/parse.test.ts src/routes/empty-body.test.ts src/auth/auth-flow.test.ts src/auth/basic.test.ts src/http-rewrite.test.ts src/uploads/uploads.test.ts src/wallet/wallet.test.ts src/activity/activity.test.ts src/chat/kelontong.test.ts src/routes/chat.test.ts"
+    "test": "tsx --test src/jobs/params.test.ts src/jobs/catalog.test.ts src/jobs/siray-generate.test.ts src/jobs/fal-generate.test.ts src/jobs/output.test.ts src/admin/parse.test.ts src/routes/empty-body.test.ts src/auth/auth-flow.test.ts src/auth/basic.test.ts src/http-rewrite.test.ts src/uploads/uploads.test.ts src/wallet/wallet.test.ts src/activity/activity.test.ts src/chat/kelontong.test.ts src/routes/chat.test.ts test/showcase.test.ts test/legal.test.ts src/mail/smtp.test.ts"
   },
   "dependencies": {
     "@ai-gen-free/core": "workspace:*",
@@ -18,18 +18,19 @@
     "@ai-gen-free/providers-xendit": "workspace:*",
     "@ai-gen-free/storage": "workspace:*",
     "@ai-gen-free/wallet": "workspace:*",
-    "@fastify/cookie": "^11.1.2",
-    "@fastify/cors": "^11.1.0",
-    "@fastify/helmet": "^13.1.1",
-    "@fastify/multipart": "^10.1.1",
+    "@fastify/cookie": "^11.1.3",
+    "@fastify/cors": "^11.3.1",
+    "@fastify/helmet": "^13.2.0",
+    "@fastify/multipart": "^10.1.6",
+    "blurhash": "^2.0.5",
     "bullmq": "^5.58.5",
-    "fastify": "^5.6.0",
+    "fastify": "^5.12.7",
     "google-auth-library": "^11.1.0",
     "ioredis": "^5.7.0",
-    "nodemailer": "^10.0.0",
-    "sharp": "^0.35.4"
+    "nodemailer": "^10.2.1",
+    "sharp": "^0.35.5"
   },
   "devDependencies": {
-    "@types/nodemailer": "^8.0.1"
+    "@types/nodemailer": "^8.0.2"
   }
 }
