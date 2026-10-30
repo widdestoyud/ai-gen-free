@@ -2,8 +2,8 @@
 feature: auth
 guardian: guardian-auth
 doc_type: boundaries
-source_commit: cb5f3d9
-updated: 2026-10-23
+source_commit: 2bb92f2
+updated: 2026-10-30
 tags: [guardian/auth, doc/boundaries]
 ---
 
@@ -50,6 +50,14 @@ Hal-hal yang secara sah menjadi wewenang dan kapabilitas domain Autentikasi & Pe
     - Menyediakan autentikasi admin via username/password tanpa tantangan OTP (`apps/api/src/routes/admin.ts:112-164`).
     - Menyediakan manajemen direktori pengguna di `/admin/users` dan `/admin/users/[id]` (`apps/api/src/routes/admin.ts:199-258` & `apps/api/src/routes/admin.ts:361-370`).
     - Mengelola akun penguji payment gateway pada panel `/admin/settings` (`apps/api/src/routes/admin.ts:330-359`).
+11. **Preservasi State Funnel Lintas Autentikasi (`satulabs:pending_remix`)**:
+    - Menjaga integritas data `sessionStorage` pengguna (`satulabs:pending_remix`) saat melalui alur login kredensial, registrasi, OTP tantangan perangkat baru, maupun Google OAuth tanpa menjalankan penghapusan global `sessionStorage.clear()` (`apps/web/hooks/use-login.ts:114, 188`, `apps/web/hooks/use-register.ts:40-60`).
+12. **Perlindungan Perimeter Akses Panel Admin Baru**:
+    - Menegakkan proteksi HTTP Basic Auth pada edge middleware (`apps/web/middleware.ts:24-56`) dan validasi sesi admin `requireAdmin` (`apps/api/src/routes/admin.ts:112-164`) untuk rute administratif baru `/admin/showcase` dan `/admin/legal`.
+13. **Deliverabilitas Email Transaksional & DKIM Signing (RFC 5322)**:
+    - Mengonfigurasi transporter SMTP dengan penandatanganan kriptografis DKIM opsional via `resolveDkimConfig` (`apps/api/src/mail/smtp.ts:78-91`). Jika kredensial `DKIM_DOMAIN_NAME` dan `DKIM_PRIVATE_KEY` disetel, transporter menandatangani email menggunakan selector kanonik (`DKIM_KEY_SELECTOR` default `mail`).
+    - Menyertakan header RFC 5322 wajib pada seluruh email autentikasi (OTP masuk, verifikasi aktivasi akun, dan reset sandi), meliputi `replyTo: support@satulabs.id` dan Message-ID unik kanonik `<auth-${tag}-${Date.now()}-${uuid}@satulabs.id>` (`apps/api/src/mail/smtp.ts:93-95, 108-109, 137-138, 176-177, 212-213`).
+    - Menyediakan MIME multipart/alternative lengkap dengan alternatif teks polos (`text`) mendampingi template `html` pada setiap pengiriman email transaksional (`apps/api/src/mail/smtp.ts:140-141, 179-180, 215-216`).
 
 ---
 
@@ -71,6 +79,8 @@ Batasan ketat (*hard boundaries*) yang dilarang dilanggar oleh domain Autentikas
    - Endpoint backend `/auth/google` adalah jalur tertutup *server-to-server* yang dilindungi secret internal; proxy BFF dilarang meneruskan request klien publik ke endpoint ini (`apps/web/app/api/[...path]/route.ts:32-35` & `apps/api/src/routes/auth.ts:117-128`).
 7. **Dilarang Melakukan Bypass Basic Auth pada Akses Administrator**:
    - Setiap rute `/admin` dan `/api/admin` wajib memverifikasi header HTTP Basic Auth pada layer edge middleware sebelum diizinkan menyentuh Next.js page atau backend Fastify (`apps/web/middleware.ts:24-56`).
+8. **Dilarang Menggunakan Trik CSS Spam Trap pada Preheader Email**:
+   - Template email dilarang menggunakan atribut persembunyian `opacity: 0` yang memicu penalti skor spam filter (SpamAssassin / filter Bayes); preheader wajib disembunyikan menggunakan CSS standar klien email modern (`display: none; max-height: 0px; overflow: hidden; font-size: 1px; line-height: 1px; color: #0d0f14; mso-hide: all;`) (`apps/api/src/mail/smtp.ts:29-31`).
 
 ---
 
@@ -88,6 +98,9 @@ Keputusan arsitektur dan invariant domain yang wajib dipertahankan:
    - Device identifier (`deviceId`) dihitung dari kombinasi User-Agent dan IP klien (`apps/api/src/auth/service.ts:512-516`). Perubahan device identifier wajib memicu verifikasi OTP email demi keamanan akun (`apps/api/src/auth/service.ts:526-548`).
 5. **Perimeter Basic Auth Tahan Timing Side-Channel**:
    - Pengecekan username dan password Basic Auth pada edge middleware menggunakan pembanding konstan-waktu XOR accumulator (`safeCompare`) untuk mencegah serangan timing side-channel (`apps/web/middleware.ts:9-19`).
+6. **Kepatuhan Deliverabilitas & FCrDNS/DKIM Alignment**:
+   - Transmisi email autentikasi wajib mematuhi standar FCrDNS (Forward-Confirmed reverse DNS), keselarasan SPF (`v=spf1 ip4:... ~all`), dan DKIM alignment dengan domain pengirim `@satulabs.id` (`docs/ops/DNS-CONFIGURATION-GUIDE.md:1-118`).
+   - Penanganan konfigurasi DKIM transporter dirancang fail-safe dan graceful: ketiadaan kunci privat DKIM di lingkungan lokal/pengujian tidak boleh memicu runtime exception atau melempar kode error `A005` (`EMAIL_UNAVAILABLE`) (`apps/api/src/mail/smtp.ts:78-91, 100-107`).
 
 ---
 

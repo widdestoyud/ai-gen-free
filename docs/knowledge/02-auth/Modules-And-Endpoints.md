@@ -2,8 +2,8 @@
 feature: auth
 guardian: guardian-auth
 doc_type: modules
-source_commit: cb5f3d9
-updated: 2026-10-23
+source_commit: 2bb92f2
+updated: 2026-10-30
 tags: [guardian/auth, doc/modules]
 ---
 
@@ -30,7 +30,7 @@ Daftar rute halaman Next.js yang menjadi kepemilikan guardian-auth:
 Komponen antarmuka publik pendukung:
 - `LoginModal`: Modal login kredensial dan federasi Google (`apps/web/views/landing/components/login-modal.tsx:1-173`).
 - `RegisterModal`: Modal pendaftaran akun dengan persetujuan syarat 18+ (`apps/web/views/landing/components/register-modal.tsx:1-199`).
-- `ForgotPasswordModal`: Modal permintaan tautan pemulihan kata sandi (`apps/web/views/landing/components/forgot-password-modal.tsx:1-176`).
+- `ForgotPasswordModal`: Modal permintaan tautan pemulihan kata sandi (`apps/web/views/landing/components/forgot-password-modal.tsx:1-166`).
 - `OtpModal`: Dialog modal challenge verifikasi kode OTP 6-digit perangkat baru (`apps/web/components/otp-modal.tsx:1-155`).
 - `GoogleAuthButton`: Tombol interaksi masuk federasi Google OAuth 2.0 (`apps/web/components/google-auth-button.tsx:1-92`).
 - `AccountSettings`: Panel formulir pembaruan profil pengguna anti-IDOR (`apps/web/views/app/profile/components/account-settings.tsx:1-100`).
@@ -132,6 +132,9 @@ Fungsi internal backend, service domain, dan rute backend tanpa ekspos langsung 
 - `evaluatePasswordResetRequest` (`packages/core/src/auth/password-reset.ts:24-58`): Pengecekan aturan jeda token pending 1 jam dan cooldown 24 jam pasca ganti sandi.
 - `verifySessionBinding` (`packages/core/src/auth/session-security.ts:50-90`): Deteksi session hijacking via perbandingan User-Agent dan subnet IP klien.
 - `getTesterAccountSetting` & `putTesterAccountSetting` (`apps/api/src/admin/service.ts:147-210`): Tata kelola pengaturan akun penguji payment gateway.
+- `createSmtpMailer` (`apps/api/src/mail/smtp.ts:97-220`): Transporter email transaksional (`EmailPort`) untuk pengiriman OTP, verifikasi akun, dan reset sandi dengan DKIM signing dan header RFC 5322.
+- `resolveDkimConfig` (`apps/api/src/mail/smtp.ts:78-91`): Helper resolusi konfigurasi DKIM (domain, selector, RSA private key) dari environment dengan penanganan newline multiline string.
+- `generateAuthMessageId` (`apps/api/src/mail/smtp.ts:93-95`): Pembangkit format Message-ID kanonik RFC 5322 bertanda tangan tag auth (`<auth-${tag}-${timestamp}-${uuid}@satulabs.id>`).
 
 ---
 
@@ -141,7 +144,8 @@ Fungsi internal backend, service domain, dan rute backend tanpa ekspos langsung 
 2. **`packages/core/src/auth`**: Package inti penyedia logika kriptografi (`password.ts`), validasi domain email (`email.ts`), gerbang pemulihan sandi (`password-reset.ts`), dan session security (`session-security.ts`).
 3. **`packages/core/src/config`**: Konfigurasi terpusat batasan laju `RateLimitConfig` (`rate-limit.config.ts`) dan respon error/sukses `AuthResponses` (`responses.config.ts`).
 4. **`apps/web/lib/create-auth.ts`**: Pabrik konfigurasi NextAuth v5 untuk manajemen cookie JWT dan callback Google OAuth federasi.
-5. **`apps/web/middleware.ts`**: Edge middleware proteksi perimeter HTTP Basic Auth ketat untuk akses panel dan API admin.
+5. **`apps/web/middleware.ts`** (`apps/web/middleware.ts:24-56`): Edge middleware proteksi perimeter HTTP Basic Auth ketat untuk akses panel dan API admin (termasuk `/admin/showcase` dan `/admin/legal`).
+6. **`apps/api/src/mail/smtp.ts`** (`apps/api/src/mail/smtp.ts:1-220`): Adapter implementasi `EmailPort` nodemailer dengan DKIM signing terintegrasi, sanitasi layout preheader email tanpa `opacity: 0`, dan penegakan header RFC 5322.
 
 ---
 

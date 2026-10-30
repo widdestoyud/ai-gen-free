@@ -2,8 +2,8 @@
 feature: home
 guardian: guardian-home
 doc_type: rca
-source_commit: cb5f3d9
-updated: 2026-10-23
+source_commit: 2bb92f2
+updated: 2026-10-30
 tags: [guardian/home, doc/rca]
 ---
 
@@ -39,6 +39,15 @@ Dokumen ini mencatat daftar potensi kesalahan teknis (*known pitfalls*), riwayat
    - *Gejala*: Pengguna non-login yang memilih paket di landing page dan diarahkan ke checkout terperangkap dalam modal login berulang kali.
    - *Penyebab*: Kehilangan parameter referer atau state paket `packageId` saat transisi autentikasi berlangsung.
    - *Pencegahan*: Pastikan tombol pemilihan paket di `apps/web/views/landing/landing-view.tsx:70-72` meneruskan `packageId` secara eksplisit pada query route `/checkout?packageId=...`.
+
+6. **Email Siaran Hukum Masuk Folder SPAM atau Ditolak Klien Email (HTML-Only & Ketiadaan RFC 8058 Headers)**:
+   - *Gejala*: Pengiriman email pemberitahuan pembaruan hukum resmi (`terms`, `privacy`, `upload-policy`) masuk ke folder SPAM / Junk pada akun pengguna Gmail dan Yahoo, atau diblokir oleh filter reputasi penyedia email.
+   - *Penyebab*: Email siaran dikirim hanya dalam format HTML tanpa padanan teks polos (*missing MIME text/plain fallback*), tidak menyertakan header One-Click Unsubscribe standar industri RFC 8058 (`List-Unsubscribe` dan `List-Unsubscribe-Post: List-Unsubscribe=One-Click`), serta tidak memiliki `Message-ID` kanonik terstandarisasi domain `@satulabs.id` atau penandatanganan DKIM.
+   - *Pencegahan*:
+     - Wajib menyertakan badan email alternatif teks polos (`text`) mendampingi `html` pada pemanggilan `transporter.sendMail` (`apps/worker/src/legal-mailer.ts:64-65, 133-134`).
+     - Wajib menyematkan header RFC 8058: `List-Unsubscribe: <https://satulabs.id/terms>`, `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, serta `Precedence: bulk` (`apps/worker/src/legal-mailer.ts:135-139`).
+     - Sematkan `replyTo: support@satulabs.id` dan format unik kanonik `messageId: <legal-${slug}-${Date.now()}-${uuid}@satulabs.id>` (`apps/worker/src/legal-mailer.ts:54, 66, 130-131`).
+     - Aktifkan penandatanganan DKIM otomatis pada transporter worker via `resolveDkimConfig` (`apps/worker/src/legal-mailer.ts:17-30, 45-52`).
 
 ---
 

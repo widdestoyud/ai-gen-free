@@ -2,8 +2,8 @@
 feature: auth
 guardian: guardian-auth
 doc_type: rca
-source_commit: cb5f3d9
-updated: 2026-10-23
+source_commit: 2bb92f2
+updated: 2026-10-30
 tags: [guardian/auth, doc/rca]
 ---
 
@@ -39,6 +39,16 @@ Dokumen ini mencatat daftar potensi kesalahan teknis (*known pitfalls*), riwayat
    - *Gejala*: Pengguna yang sudah mendaftar via kata sandi dan emailnya telah terverifikasi mencoba masuk menggunakan tombol Google, menghasilkan respon `A034` (`AUTH_METHOD_MISMATCH`).
    - *Penyebab*: Kebijakan keamanan melarang pengambilalihan akun email terverifikasi oleh penyedia OAuth pihak ketiga tanpa otentikasi kredensial asal (`apps/api/src/auth/service.ts:974-981`).
    - *Pencegahan*: Tangkap query parameter redirect error Google OAuth pada URL (`apps/web/lib/create-auth.ts:219-223`) dan tampilkan petunjuk pada formulir login agar pengguna masuk menggunakan kata sandi terdaftar.
+
+6. **Email Transaksional Masuk Folder Spam atau Ditolak Provider (Spam Trap Preheader & Ketiadaan DKIM/PTR)**:
+   - *Gejala*: Pengguna tidak menerima kode OTP, email verifikasi aktivasi akun, atau tautan reset kata sandi di Inbox utama (masuk folder SPAM / Junk atau ditolak keras oleh filter Gmail / Yahoo / Microsoft).
+   - *Penyebab*: Tiga faktor utama: (1) Preheader email menggunakan CSS tersembunyi `opacity: 0` yang diklasifikasikan sebagai trik manipulasi konten oleh filter Bayes SpamAssassin; (2) Transporter SMTP tidak memiliki tanda tangan kriptografis DKIM dan reverse DNS PTR IP server pengirim tidak cocok dengan hostname HELO/EHLO (kegagalan FCrDNS); (3) Header email tidak menyertakan `Message-ID` kanonik beralamat domain resmi `@satulabs.id` atau ketiadaan header `Reply-To`.
+   - *Pencegahan*:
+     - Larangan keras menggunakan CSS `opacity: 0` pada preheader layout email; gunakan aturan CSS klien email standar (`display: none; max-height: 0px; overflow: hidden; font-size: 1px; line-height: 1px; color: #0d0f14; mso-hide: all;`) (`apps/api/src/mail/smtp.ts:29-31`).
+     - Wajib mengaktifkan penandatanganan DKIM 2048-bit via `resolveDkimConfig` (`apps/api/src/mail/smtp.ts:78-91`) dan mempublikasikan DNS TXT record pada selector `mail._domainkey.satulabs.id` (`docs/ops/DNS-CONFIGURATION-GUIDE.md:52-84`).
+     - Wajib mendaftarkan reverse DNS PTR IP server transmisi ke hostname valid (`smtp.sumopod.com`) serta memperbarui SPF TXT record (`docs/ops/DNS-CONFIGURATION-GUIDE.md:20-50`).
+     - Sematkan selalu header RFC 5322 kanonik: `replyTo: support@satulabs.id` dan `messageId: <auth-${tag}-${Date.now()}-${uuid}@satulabs.id>` pada seluruh pengiriman email autentikasi (`apps/api/src/mail/smtp.ts:93-95, 137-138, 176-177, 212-213`).
+     - Verifikasi keselarasan DNS secara berkala menggunakan skrip diagnostik `scripts/verify-email-dns.mts` (`scripts/verify-email-dns.mts:1-229`).
 
 ---
 
