@@ -2,8 +2,8 @@
 feature: auth
 guardian: guardian-auth
 doc_type: journey
-source_commit: cb5f3d9
-updated: 2026-10-23
+source_commit: eae82a6
+updated: 2026-10-30
 tags: [guardian/auth, doc/journey]
 ---
 
@@ -372,3 +372,80 @@ sequenceDiagram
 | 5 | Submit kredensial admin tanpa intervensi OTP | `useAdminLogin` | `apps/web/hooks/use-admin-login.ts:17-41` |
 | 6 | Pemeriksaan kredensial dan hak akses role "admin" | `loginAdmin` | `apps/api/src/auth/service.ts:1409-1454` |
 | 7 | Penerbitan cookie `sid_admin` dan sesi tunggal admin | `createSingleSession` & `handleAdminLogin` | `apps/api/src/auth/service.ts:1469-1480` & `apps/api/src/routes/admin.ts:151-157` |
+
+---
+
+## Journey 8: Pengaduan & Layanan Bantuan Pelanggan Terautentikasi (`/app/support` → `POST /customer/support` → `EmailPort` & Audit Log)
+
+Alur ketika pelanggan terautentikasi membuka halaman bantuan dari menu akun sidebar (`AppWorkspace`), memilih kategori keluhan (`invoice`, `billing`, `generate`, `account`, `other`), mengisi pesan keluhan berpanduan placeholder dinamis, mengirim tiket via JSON body, menerima respons sukses HTTP 200 dengan `transaction_id`, dan sistem mengirim email resmi ke `support@satulabs.id` dengan identitas sesi server anti-IDOR serta mencatat aktivitas `SUPPORT_REQUEST_SENT`.
+
+### Diagram Alur Interaksi (Journey 8)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor User as Pelanggan Terautentikasi
+  participant Sidebar as AppWorkspace (Sidebar Menu)
+  participant Page as SupportPage (/app/support)
+  participant View as SupportPageView (apps/web)
+  participant Hook as useSupport (apps/web)
+  participant BFF as Next.js BFF (/api/support)
+  participant API as Fastify (/customer/support)
+  participant Redis as Redis Rate Limiter
+  participant Mailer as EmailPort (SmtpMailer)
+  participant DB as PostgreSQL (UserActivityLog)
+
+  User->>Sidebar: Klik menu "Bantuan & Pengaduan" di bawah menu Bahasa
+  Sidebar->>Page: Navigasi router.push("/app/support")
+  Page->>View: Render SupportPageView
+  View->>Hook: Inisialisasi useSupport()
+  User->>View: Pilih kategori (misal: invoice) & ketik pesan (10-2000 karakter)
+  View->>Hook: setCategory("invoice") & setMessage(...)
+  Note over View: Placeholder dinamis memandu mencantumkan INV-XXXXXXXX atau Job ID
+  User->>View: Klik tombol "Kirim Pesan Bantuan"
+  View->>Hook: handleSubmit(e)
+  Hook->>BFF: POST /api/support { category: "invoice", message: "..." }
+  BFF->>API: Proxy POST /customer/support (Cookie: sid, Forward Headers)
+  API->>API: userFromCookie(sid, "user") (anti-IDOR & session guard)
+  alt Sesi tidak valid / Akun terblokir
+    API-->>BFF: 401 Unauthorized (A006)
+    BFF-->>Hook: Error sesi -> Redirect ke /
+  else Sesi Valid
+    API->>API: Validasi input: category enum & message.trim() (10..2000)
+    alt Payload tidak valid / kirim via query string
+      API-->>BFF: 400 Bad Request (E002) (Kuota rate limit TIDAK terpotong)
+      BFF-->>Hook: Tampilkan error validasi pada form
+    else Payload Valid
+      API->>Redis: enforceRateLimit("ratelimit:support:user:" + userId, maxAttempts: 5, window: 1800s)
+      alt Percobaan ke-6 dalam 30 menit
+        Redis-->>API: { allowed: false }
+        API-->>BFF: 429 Too Many Requests (A008)
+        BFF-->>Hook: Tampilkan peringatan batas pengiriman 5x / 30m
+      else Diizinkan (1..5)
+        Redis-->>API: { allowed: true }
+        API->>Mailer: sendSupportEmail({ userId, userEmail, category, message })
+        Mailer->>Mailer: Escape HTML, format From: "<email> via SatuLabs" & Reply-To: <email>, sign DKIM
+        API->>DB: void recordUserActivity("SUPPORT_REQUEST_SENT") (non-blocking)
+        API-->>BFF: 200 OK { message, transaction_id }
+        BFF-->>Hook: Sukses pengiriman tiket bantuan
+        Hook-->>View: Reset form & tampilkan konfirmasi sukses beserta transaction_id
+        View-->>User: Tampilkan notifikasi laporan diterima & balasan ke email akun
+      end
+    end
+  end
+```
+
+### Tabel Rantai Telusur Langkah (Journey 8)
+
+| Langkah | Aksi Pengguna / Sistem | Komponen / Handler | Bukti File:Baris |
+|---|---|---|---|
+| 1 | Buka menu akun sidebar dan pilih "Bantuan & Pengaduan" | `AppWorkspace` dropdown menu | `apps/web/components/app-workspace.tsx:283-294` |
+| 2 | Proteksi SSR halaman terautentikasi (redirect `/` jika tanpa sesi) | `AppSectionLayout` | `apps/web/app/app/layout.tsx:8-14` & `apps/web/app/app/support/page.tsx:1-12` |
+| 3 | Render formulir bantuan dengan 5 kategori topik dan placeholder dinamis | `SupportPageView` | `apps/web/views/app/support/support-view.tsx:1-178` |
+| 4 | Pengelolaan state, kalkulasi karakter, dan submit hook controller | `useSupport` | `apps/web/hooks/use-support.ts:1-135` |
+| 5 | Penerusan request via BFF route handler terdaftar | `POST /api/support` | `apps/web/app/api/support/route.ts:1-10` & `apps/web/lib/api-mapping.ts:365-376` |
+| 6 | Pemeriksaan sesi terautentikasi anti-IDOR dan validasi payload body | `handleCustomerSupport` | `apps/api/src/routes/auth.ts:642-706` |
+| 7 | Pemeriksaan kuota rate limit 5x / 30m di Redis | `submitSupportRequest` | `packages/core/src/config/rate-limit.config.ts:112-130` & `apps/api/src/auth/service.ts:1952-1960` |
+| 8 | Pengiriman email bantuan resmi via transport SMTP DKIM | `sendSupportEmail` (`EmailPort`) | `apps/api/src/mail/smtp.ts:249-318` |
+| 9 | Pencatatan audit telemetri non-blocking ke database | `recordUserActivity` | `apps/api/src/auth/service.ts:1984-1992` & `apps/api/src/activity/service.ts:16-49` |
+| 10 | Inspeksi aktivitas admin di panel detail pengguna | `UserActivityTable` | `apps/web/views/admin/users/components/user-activity-table.tsx:30-34` & `apps/web/lib/admin.ts:95-96` |

@@ -2,7 +2,7 @@
 feature: auth
 guardian: guardian-auth
 doc_type: rca
-source_commit: 2bb92f2
+source_commit: eae82a6
 updated: 2026-10-30
 tags: [guardian/auth, doc/rca]
 ---
@@ -50,6 +50,11 @@ Dokumen ini mencatat daftar potensi kesalahan teknis (*known pitfalls*), riwayat
      - Sematkan selalu header RFC 5322 kanonik: `replyTo: support@satulabs.id` dan `messageId: <auth-${tag}-${Date.now()}-${uuid}@satulabs.id>` pada seluruh pengiriman email autentikasi (`apps/api/src/mail/smtp.ts:93-95, 137-138, 176-177, 212-213`).
      - Verifikasi keselarasan DNS secara berkala menggunakan skrip diagnostik `scripts/verify-email-dns.mts` (`scripts/verify-email-dns.mts:1-229`).
 
+7. **Kegagalan DMARC Alignment & Header Spoofing pada Tiket Bantuan (`POST /customer/support`)**:
+   - *Gejala*: Email pengaduan pelanggan yang dikirim dari `/app/support` ke `support@satulabs.id` ditolak keras oleh server penerima (*bounce*) atau masuk karantina akibat gagal verifikasi DMARC (`p=reject`).
+   - *Penyebab*: Kesalahan arsitektur pengiriman email jika header `From` diisi langsung dengan email pelanggan (`From: <user@gmail.com>`). Server penerima mengevaluasi SPF dan DKIM terhadap domain pengirim transmisi (`satulabs.id` / `smtp.sumopod.com`), yang tidak selaras (*unaligned*) dengan domain `gmail.com` pada header `From`, sehingga memicu penolakan spoofing.
+   - *Pencegahan*: Header `From` wajib selalu mempertahankan alamat envelope domain resmi SatuLabs: `"<cleanEmail> via SatuLabs" <noreply@satulabs.id>` (diekstrak dari `SMTP_FROM`), sedangkan alamat email asli pelanggan diletakkan pada header `Reply-To: <cleanEmail>`. Dengan demikian, server penerima memverifikasi SPF dan DKIM terhadap domain resmi `satulabs.id` (100% lulus dan selaras), sementara staf operasional yang membalas email di `support@satulabs.id` otomatis terarah langsung ke email pelanggan (`apps/api/src/mail/smtp.ts:249-318`). Seluruh karakter kontrol dan CRLF pada nama/email disanitasi ketat via `sanitizeHeaderToken` dan konten di-*escape* penuh untuk mencegah injeksi HTML (`apps/api/src/mail/smtp.ts:13-32, 107-136`).
+
 ---
 
 ## Riwayat RCA
@@ -91,4 +96,5 @@ Panduan 4 langkah investigasi sistematis saat terjadi kendala autentikasi atau k
   - `ratelimit:login:<email>:<ip>` (`apps/api/src/auth/service.ts:481`)
   - `ratelimit:otp:request:<email>` (`apps/api/src/auth/service.ts:550`)
   - `ratelimit:password-reset:ip:<ip>` (`apps/api/src/auth/service.ts:1636`)
+  - `ratelimit:support:user:<userId>` (`apps/api/src/auth/service.ts:1952-1960`)
 - Jika key tersebut mencapai batas maksimum dalam jendela waktu aktif, reset atau tunggu hingga TTL kunci berakhir.

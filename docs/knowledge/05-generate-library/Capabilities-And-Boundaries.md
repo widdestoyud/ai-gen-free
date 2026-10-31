@@ -2,12 +2,10 @@
 feature: generate
 guardian: guardian-generate
 doc_type: capabilities
-source_commit: cb5f3d9
-updated: 2026-10-23
+source_commit: eae82a6
+updated: 2026-10-30
 tags: [guardian/generate, doc/capabilities]
 ---
-
-> [!WARNING] Diekstrak dari commit cb5f3d9. Perubahan generate/library yang belum di-commit di main saat 2026-10-23 tidak tercakup; jalankan sinkron Vault setelah perubahan itu di-merge.
 
 # Kapabilitas & Batasan: Studio AI, Eksekusi Job & Media Library (Generate)
 
@@ -29,6 +27,8 @@ Domain `guardian-generate` memiliki kewenangan penuh untuk:
 8. **Penyajian Galeri Media Terpadu (Unified Library)**: Menampilkan gabungan hasil inferensi AI yang berhasil dan berkas unggahan pengguna dengan paginasi server-side (default 20 item/halaman) sesuai standar ADR 0018 (`apps/api/src/jobs/service.ts:258-450`, `apps/web/hooks/use-library.ts:80-120`).
 9. **Manajemen Fitur Bantuan AI (Magic Prompt & Chat)**: Meningkatkan mutu prompt teks visual melalui engine Kelontong dan memfasilitasi percakapan teks asisten AI dengan riwayat sesi percakapan (`apps/api/src/chat/magic-prompt.ts:25-73`, `apps/api/src/chat/chat-service.ts:27-120`).
 10. **Pengelolaan Operasional Admin Model & Antrean Tugas**: Mengonfigurasi penetapan model default, mengubah status aktivasi model AI, memantau riwayat seluruh tugas inferensi sistem, mengunduh berkas tugas admin, dan mereset cooldown pengguna (`apps/api/src/routes/admin.ts:267-687`, `apps/web/views/admin/models/components/model-catalog-table.tsx:1-250`).
+11. **Promosi Karya Inferensi Berhasil ke Showcase Etalase Publik**: Mendukung aksi promosi dari antrean `/admin/jobs` (`POST /admin/jobs/:id/promote-showcase`) via `apps/api/src/routes/showcase.ts:248-268` & `apps/api/src/showcase/service.ts:334-450`. Aksi dibatasi hanya untuk job berstatus `succeeded`, non-spicy (`isSpicy = false`), dan belum di-purge (`purgedAt = null`). Mengonversi aset output ke thumbnail AVIF ≤ 22 KB + BlurHash, memetakan model ke nama kanonik publik, dan membersihkan kebocoran identitas vendor hulu via `assertNoUpstreamVendorLeak` (`apps/api/src/showcase/anti-vendor.ts:20-42`).
+12. **Penerimaan Payload Auto-Fill Studio (`satulabs:pending_remix`)**: Menerima dan mengisi konfigurasi formulir (`prompt`, `mediaType`, `aspectRatio`, `modelId`) pada hook `useGenerateStudio` (`apps/web/hooks/use-generate-studio.ts:721-742`) menggunakan utilitas `studio-config.ts` (`apps/web/lib/studio-config.ts:50-80`) dengan mekanisme *read-once* dan TTL 30 menit.
 
 ---
 
@@ -52,6 +52,12 @@ Batasan teknis mutlak yang dilarang keras di dalam domain `guardian-generate`:
    - Berkas unggahan pengguna dibatasi secara tegas maksimal 5 MB (`UploadConfig.limits.maxSizeBytes: 5 * 1024 * 1024`). Permintaan dengan ukuran lebih besar wajib ditolak (`packages/core/src/config/upload.config.ts:8`, `apps/api/src/uploads/service.ts:100-140`).
 8. **DILARANG Melakukan Paginasi atau Penyaringan Data di Sisi Klien (Client-Side Pagination)**:
    - Sesuai `AGENTS.md:103` dan ADR 0018, galeri perpustakaan media `/customer/library` wajib menggunakan paginasi server-side berbasis SQL (default 20 item/halaman) (`apps/api/src/jobs/service.ts:258-450`).
+9. **DILARANG Melakukan Auto-Submit pada Funnel Auto-Fill (`satulabs:pending_remix`)**:
+   - Hook `useGenerateStudio` saat membaca `satulabs:pending_remix` DILARANG KERAS memanggil fungsi `handleSubmit()` atau mengirim request `POST /api/jobs` secara otomatis. Pengguna wajib memeriksa konfigurasi dan menekan tombol buat secara manual (`apps/web/hooks/use-generate-studio.ts:721-742`).
+10. **DILARANG Menggabungkan Antrean Inferensi AI dengan Antrean Non-Inferensi**:
+   - Antrean BullMQ utama inferensi AI `generate` wajib terisolasi penuh dari pekerjaan broadcast email massal `legal-notify` (`apps/worker/src/legal-notify.ts:12-132`).
+11. **DILARANG Membaca Riwayat Job atau Mengubah Status Antrean Inferensi Otomatis dari Saluran Bantuan**:
+   - Halaman pengaduan `/app/support` tidak memanggil endpoint daftar job (`GET /api/jobs` / `GET /api/library`) maupun memutasi antrean BullMQ `generate` atau `user.nextGenerateAt` (cooldown) saat pelanggan menyertakan ID Job secara manual. Pengecekan status pengerjaan AI dilakukan secara manual oleh tim admin melalui `/admin/jobs/:id` (`docs/architecture/TASK-20261030-CUSTOMER-SUPPORT.arch.md:32-35`).
 
 ---
 

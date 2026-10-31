@@ -2,7 +2,7 @@
 feature: home
 guardian: guardian-home
 doc_type: modules
-source_commit: 2bb92f2
+source_commit: eae82a6
 updated: 2026-10-30
 tags: [guardian/home, doc/modules]
 ---
@@ -128,7 +128,7 @@ Fungsi internal backend dan service domain tanpa ekspos rute HTTP langsung ke pu
 - `processLegalBroadcastJob` (`apps/worker/src/legal-notify.ts:12-132`): Worker BullMQ pengirim notifikasi broadcast pembaruan klausul legal kepada pelanggan aktif terverifikasi secara ber-batch dan throttling.
 - `createLegalMailer` (`apps/worker/src/legal-mailer.ts:42-142`): Adapter pengiriman email broadcast klausul legal dengan dukungan DKIM signing, MIME multipart/alternative, header RFC 8058 One-Click Unsubscribe, dan RFC 5322 Message-ID format.
 - `resolveDkimConfig` (`apps/worker/src/legal-mailer.ts:17-30`): Resolusi konfigurasi DKIM (domain, selector, private key) untuk penandatanganan email legal.
-- `recordUserActivity` (`apps/api/src/activity/service.ts:16-49`): Logging non-blocking aktivitas pengguna ke tabel `UserActivityLog`.
+- `recordUserActivity` (`apps/api/src/activity/service.ts:16-49`): Logging non-blocking aktivitas pengguna ke tabel `UserActivityLog` (termasuk aksi `SUPPORT_REQUEST_SENT` dari rute pengaduan bantuan `/app/support`).
 - `listUserActivities` (`apps/api/src/activity/service.ts:51-98`): Query daftar aktivitas pengguna spesifik dengan paginasi dan filter aksi.
 - `listAuditLogs` (`apps/api/src/admin/service.ts:708-755`): Query daftar catatan audit perubahan data untuk admin.
 - `startLogWatcher` (`apps/telemetry/src/log-sync.ts:377-432`): Background watcher direktori log dengan mekanisme debounce.
@@ -168,7 +168,7 @@ Model database pada `prisma/schema.prisma` yang dikelola atau dibaca oleh domain
   - Digunakan oleh microservice Telemetry (`apps/telemetry/src/index.ts:144-151`).
 - `UserActivityLog` (`prisma/schema.prisma:394-413`):
   - Model jejak aksi pengguna (userId, action, ip, provider/ISP, os, browser, deviceType, country, city, region, metadata).
-  - Dikelola oleh `apps/api/src/activity/service.ts:30-44`.
+  - Dikelola oleh `apps/api/src/activity/service.ts:30-44`. Mencatat aksi pengiriman bantuan pelanggan `SUPPORT_REQUEST_SENT` (`apps/api/src/auth/service.ts:1984-1992`) yang dirender pada `UserActivityTable` (`apps/web/views/admin/users/components/user-activity-table.tsx:30-34`) dengan label `"Kirim Tiket Bantuan"` (`apps/web/lib/admin.ts:95-96`) dan badge warna `"cyan"`.
 - `AuditLog` (`prisma/schema.prisma:316-329`):
   - Model rekaman audit tindakan administratif (actorId, action, target, ip, meta, createdAt).
   - Dibaca oleh `apps/api/src/admin/service.ts:731-740` untuk rute `/admin/audit`.

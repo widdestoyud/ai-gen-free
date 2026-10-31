@@ -92,6 +92,8 @@ const ACTIVITY_LABELS: Record<string, string> = {
   "billing.invoice_created": "Beli Koin (Invoice Dibuat)",
   "billing.proof_submitted": "Unggah Bukti Bayar",
   "billing.invoice_paid": "Koin Masuk (Lunas)",
+  "SUPPORT_REQUEST_SENT": "Kirim Tiket Bantuan",
+  "support.request_sent": "Kirim Tiket Bantuan",
 };
 
 export function activityActionLabel(action: string): string {

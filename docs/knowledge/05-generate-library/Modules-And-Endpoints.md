@@ -2,12 +2,10 @@
 feature: generate
 guardian: guardian-generate
 doc_type: modules
-source_commit: cb5f3d9
-updated: 2026-10-23
+source_commit: eae82a6
+updated: 2026-10-30
 tags: [guardian/generate, doc/modules]
 ---
-
-> [!WARNING] Diekstrak dari commit cb5f3d9. Perubahan generate/library yang belum di-commit di main saat 2026-10-23 tidak tercakup; jalankan sinkron Vault setelah perubahan itu di-merge.
 
 # Modul & Endpoint: Studio AI, Eksekusi Job & Media Library (Generate)
 
@@ -47,7 +45,7 @@ Komponen antarmuka pendukung:
 - `ImageCompareSlider`: Slider komparasi visual sebelum vs sesudah transformasi resolusi (`apps/web/views/app/library/components/image-compare-slider.tsx:1-140`).
 - `ModelCatalogTable`: Tabel konfigurasi model AI admin (`apps/web/views/admin/models/components/model-catalog-table.tsx:1-250`).
 - `ModelDefaultsForm`: Formulir penetapan model AI default per mode (`apps/web/views/admin/models/components/model-defaults-form.tsx:1-180`).
-- `JobsList`: Tabel antrean pekerjaan inferensi admin (`apps/web/views/admin/jobs/components/jobs-list.tsx:1-350`).
+- `JobsList`: Tabel antrean pekerjaan inferensi admin dengan aksi cepat "Promote to Showcase" (`apps/web/views/admin/jobs/components/jobs-list.tsx:1-619`).
 - `JobDetail`: Rincian teknis pekerjaan dan unduhan berkas tugas admin (`apps/web/views/admin/jobs/components/job-detail.tsx:1-88`).
 
 ---
@@ -56,9 +54,10 @@ Komponen antarmuka pendukung:
 
 Controller logika di sisi klien sesuai arsitektur ADR 0013:
 
-- `useGenerateStudio` (`apps/web/hooks/use-generate-studio.ts:1-1351`):
+- `useGenerateStudio` (`apps/web/hooks/use-generate-studio.ts:1-1472`):
   - Mengelola formulir masukan prompt, pemilihan rasio kanonik, durasi video, model AI, dan switch Spicy Mode.
   - Membaca parameter URL `jobId` via `useSearchParams` untuk aktivasi instan tracking pengerjaan (RCA 20261005).
+  - Mengonsumsi payload auto-fill `satulabs:pending_remix` via `consumePendingRemix` (`apps/web/hooks/use-generate-studio.ts:721-742`) untuk mengisi formulir studio secara instan dari etalase showcase tanpa memicu auto-submit.
   - Melakukan submit pekerjaan ke `/api/jobs` dan membuka koneksi SSE `/api/generate/:id/events`.
   - Mengelola hitung mundur timer cooldown lokal sesuai `nextGenerateAt`.
   - Mengeksekusi invalidasi query ganda (`queryKeys.generatedJobs()`, `queryKeys.library()`, `queryKeys.wallet()`) saat job sukses (RCA 20261006).
@@ -142,6 +141,7 @@ Seluruh endpoint backend Fastify dan BFF Next.js yang dimiliki secara mutlak ole
 | `GET` | `/api/admin/jobs` | `/admin/jobs` | `apps/api/src/routes/admin.ts:482-492` | - | Daftar seluruh pekerjaan inferensi AI sistem untuk admin |
 | `GET` | `/api/admin/jobs/:id` | `/admin/jobs/:id` | `apps/api/src/routes/admin.ts:494-508` | - | Mengambil detail teknis mendalam satu pekerjaan admin |
 | `GET` | `/api/admin/jobs/:id/file` | `/admin/jobs/:id/file` | `apps/api/src/routes/admin.ts:510-530` | - | Mengalirkan berkas biner output pekerjaan untuk inspeksi admin |
+| `POST` | `/api/admin/jobs/:id/promote-showcase` | `/admin/jobs/:id/promote-showcase` | `apps/api/src/routes/showcase.ts:248-268` | home | Mempromosikan output pekerjaan inferensi yang berhasil ke etalase showcase publik |
 | `GET` | `/api/admin/settings/generate_cooldown_seconds` | `/admin/settings/generate_cooldown_seconds` | `apps/api/src/routes/admin.ts:267-282` | order | Membaca durasi jeda peredam antargenerasi (dikonsumsi halaman `/admin/settings`) |
 | `PUT` | `/api/admin/settings/generate_cooldown_seconds` | `/admin/settings/generate_cooldown_seconds` | `apps/api/src/routes/admin.ts:284-295` | order | Memperbarui durasi jeda peredam antargenerasi oleh admin |
 | `POST` | `/admin/users/:id/cooldown/reset` | `/admin/users/:id/cooldown/reset` | `apps/api/src/routes/admin.ts:402-421` | - | Mereset masa tunggu cooldown seorang pengguna menjadi nol |
@@ -161,6 +161,9 @@ Daftar endpoint milik guardian lain yang dibutuhkan oleh alur domain `generate`:
 
 - `GET /api/wallet` (`/customer/coin`) milik `guardian-billing` (`apps/api/src/routes/wallet.ts:122-128`): Dibaca oleh `useGenerateStudio:25-35` untuk memeriksa saldo pengguna sebelum mengizinkan submit.
 - `GET /api/me` (`/customer/me`) milik `guardian-auth` (`apps/api/src/routes/auth.ts:429-440`): Dibaca oleh `useGenerateStudio:27` dan `JobClient:43` untuk memeriksa preferensi `spicyModeEnabled`.
+
+> [!NOTE] Ketiadaan Relasi Langsung dengan Saluran Bantuan Pelanggan (/app/support)
+> Modul inferensi studio dan antrean job BullMQ `generate` tidak memiliki dependensi maupun relasi langsung dengan modul formulir pengaduan `/app/support` (`POST /customer/support`). Penyertaan ID Job oleh pelanggan pada formulir bantuan diproses secara manual oleh staf admin melalui panel `/admin/jobs/:id` tanpa memicu kueri riwayat job otomatis maupun mutasi status pengerjaan AI.
 
 ---
 
@@ -196,6 +199,7 @@ Package dan layanan modular penyusun domain `generate`:
 - `packages/storage` (`packages/storage/src/s3-compatible.ts:1-120`): Driver abstraksi penyimpanan berbasis S3/R2/MinIO.
 - `apps/api/src/chat` (`apps/api/src/chat/magic-prompt.ts:1-73`, `apps/api/src/chat/kelontong.ts:1-90`): Engine pemrosesan prompt visual dan chat.
 - `apps/web/lib/aspect-ratio.ts` (`apps/web/lib/aspect-ratio.ts:1-83`): Kamus kanonik rasio aspek dan dimensi citra sistem.
+- `apps/web/lib/studio-config.ts` (`apps/web/lib/studio-config.ts:1-88`): Pengelola konfigurasi persisten studio dan penanganan payload auto-fill `satulabs:pending_remix` dengan masa berlaku TTL 30 menit serta konsumsi read-once.
 
 ---
 

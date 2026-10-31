@@ -2,7 +2,7 @@
 feature: auth
 guardian: guardian-auth
 doc_type: boundaries
-source_commit: 2bb92f2
+source_commit: eae82a6
 updated: 2026-10-30
 tags: [guardian/auth, doc/boundaries]
 ---
@@ -58,6 +58,12 @@ Hal-hal yang secara sah menjadi wewenang dan kapabilitas domain Autentikasi & Pe
     - Mengonfigurasi transporter SMTP dengan penandatanganan kriptografis DKIM opsional via `resolveDkimConfig` (`apps/api/src/mail/smtp.ts:78-91`). Jika kredensial `DKIM_DOMAIN_NAME` dan `DKIM_PRIVATE_KEY` disetel, transporter menandatangani email menggunakan selector kanonik (`DKIM_KEY_SELECTOR` default `mail`).
     - Menyertakan header RFC 5322 wajib pada seluruh email autentikasi (OTP masuk, verifikasi aktivasi akun, dan reset sandi), meliputi `replyTo: support@satulabs.id` dan Message-ID unik kanonik `<auth-${tag}-${Date.now()}-${uuid}@satulabs.id>` (`apps/api/src/mail/smtp.ts:93-95, 108-109, 137-138, 176-177, 212-213`).
     - Menyediakan MIME multipart/alternative lengkap dengan alternatif teks polos (`text`) mendampingi template `html` pada setiap pengiriman email transaksional (`apps/api/src/mail/smtp.ts:140-141, 179-180, 215-216`).
+14. **Layanan Pengaduan & Bantuan Pelanggan Terautentikasi (`/app/support` & `POST /customer/support`)**:
+    - Memproses formulir bantuan pelanggan terautentikasi dengan proteksi mutlak anti-IDOR (`session.user.id`, `session.user.email`) (`apps/api/src/routes/auth.ts:648-691`, `apps/api/src/auth/service.ts:1928-1950`).
+    - Menerima 5 pilihan kategori enum (`invoice`, `billing`, `generate`, `account`, `other`) dan batasan panjang pesan antara 10 hingga 2.000 karakter (`packages/core/src/ports/email.ts:1-26`, `apps/web/hooks/use-support.ts:39-65`).
+    - Mengirimkan email bantuan ke `process.env.SUPPORT_EMAIL` (`support@satulabs.id`) via `EmailPort.sendSupportEmail` dengan format subjek terstandarisasi `[Bantuan: <Kategori>] - <email>`, header `From: "<cleanEmail> via SatuLabs" <noreply@satulabs.id>`, dan `Reply-To: <email>` (`apps/api/src/mail/smtp.ts:249-317`).
+    - Menerapkan batasan laju atomik via Redis key `ratelimit:support:user:${userId}` maksimal 5x per 30 menit (`packages/core/src/config/rate-limit.config.ts:112-130`, `apps/api/src/auth/service.ts:1952-1960`).
+    - Mencatat jejak audit `SUPPORT_REQUEST_SENT` secara *non-blocking* ke `UserActivityLog` (`apps/api/src/auth/service.ts:1984-1992`).
 
 ---
 
@@ -81,6 +87,10 @@ Batasan ketat (*hard boundaries*) yang dilarang dilanggar oleh domain Autentikas
    - Setiap rute `/admin` dan `/api/admin` wajib memverifikasi header HTTP Basic Auth pada layer edge middleware sebelum diizinkan menyentuh Next.js page atau backend Fastify (`apps/web/middleware.ts:24-56`).
 8. **Dilarang Menggunakan Trik CSS Spam Trap pada Preheader Email**:
    - Template email dilarang menggunakan atribut persembunyian `opacity: 0` yang memicu penalti skor spam filter (SpamAssassin / filter Bayes); preheader wajib disembunyikan menggunakan CSS standar klien email modern (`display: none; max-height: 0px; overflow: hidden; font-size: 1px; line-height: 1px; color: #0d0f14; mso-hide: all;`) (`apps/api/src/mail/smtp.ts:29-31`).
+9. **Dilarang Membaca Parameter Identitas dari Body Klien atau Menerima Payload via Query String (ADR 0014, ADR 0016)**:
+   - Endpoint `POST /customer/support` dilarang mempercayai klaim `userId`, `email`, atau `displayName` dari JSON body klien; seluruh identitas wajib diekstrak dari sesi server `sid`. Pengiriman payload aksi via query string dengan body kosong dilarang dan wajib ditolak dengan HTTP 400 `E002` (`apps/api/src/routes/auth.ts:659-678`).
+10. **Dilarang Mengurangi Kuota Rate Limit pada Permintaan yang Gagal Validasi Input**:
+   - Validasi struktur kategori dan panjang pesan (10–2.000 karakter) dijalankan terlebih dahulu sebelum memeriksa kuota Redis `RateLimitConfig.supportRequest`, sehingga permintaan tidak valid (HTTP 400 `E002`) tidak menghanguskan kuota pengiriman tiket pelanggan (`apps/api/src/routes/auth.ts:668-678`).
 
 ---
 
@@ -117,7 +127,7 @@ Daftar kode error resmi domain Autentikasi & Pengguna sesuai `packages/core/src/
 | `A005` | 503 | `EMAIL_UNAVAILABLE` | Layanan email sedang tidak tersedia (SMTP / transporter error) | `packages/core/src/config/responses.config.ts:46-50` |
 | `A006` | 401 | `UNAUTHENTICATED` | Sesi tidak valid atau telah berakhir. Silakan masuk kembali | `packages/core/src/config/responses.config.ts:51-55` |
 | `A007` | 403 | `FORBIDDEN` | Akses ditolak atau akun dinonaktifkan (`bannedAt` aktif) | `packages/core/src/config/responses.config.ts:56-60` |
-| `A008` | 429 | `RATE_LIMITED` | Terlalu banyak permintaan. Melewati batas pengiriman OTP (3x/30 min) atau reset sandi | `packages/core/src/config/responses.config.ts:61-65` & `packages/core/src/config/rate-limit.config.ts:31-36` |
+| `A008` | 429 | `RATE_LIMITED` | Terlalu banyak permintaan. Melewati batas pengiriman OTP (3x/30 min), tiket bantuan (5x/30 min), atau reset sandi | `packages/core/src/config/responses.config.ts:61-65`, `packages/core/src/config/rate-limit.config.ts:31-36, 112-130` & `apps/api/src/auth/service.ts:1952-1960` |
 | `A010` | 400 | `INVALID_EMAIL_DOMAIN` | Pendaftaran hanya diperbolehkan menggunakan email resmi @gmail.com, @yahoo.com, atau @ymail.com | `packages/core/src/config/responses.config.ts:66-70` & `packages/core/src/auth/email.ts:43-54` |
 | `A011` | 400 | `WEAK_PASSWORD` | Kata sandi minimal 8 karakter dan harus mengandung setidaknya 1 huruf kapital dan 1 angka | `packages/core/src/config/responses.config.ts:71-75` & `packages/core/src/auth/password.ts:18-29` |
 | `A012` | 401 | `INVALID_CREDENTIALS` | Kata sandi yang Anda masukkan salah | `packages/core/src/config/responses.config.ts:76-80` |
@@ -133,3 +143,4 @@ Daftar kode error resmi domain Autentikasi & Pengguna sesuai `packages/core/src/
 | `A022` | 429 | `PASSWORD_RESET_COOLDOWN`| Reset kata sandi baru saja berhasil. Silakan coba lagi setelah 24 jam | `packages/core/src/config/responses.config.ts:122-126` & `packages/core/src/config/rate-limit.config.ts:98` |
 | `A023` | 400 | `PASSWORD_RESET_TOKEN_INVALID` | Tautan reset tidak valid atau sudah kedaluwarsa | `packages/core/src/config/responses.config.ts:127-131` |
 | `A034` | 409 | `AUTH_METHOD_MISMATCH` | Akun kamu sudah terdaftar, silakan masuk menggunakan metode lain | `packages/core/src/config/responses.config.ts:152-156` & `apps/api/src/auth/service.ts:974-981` |
+| `E002` | 400 | `SUPPORT_INVALID_PAYLOAD` | Kategori bantuan tidak valid atau panjang pesan harus antara 10 hingga 2.000 karakter | `packages/core/src/config/responses.config.ts:157-161` & `apps/api/src/routes/auth.ts:668-678` |

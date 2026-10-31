@@ -2,12 +2,10 @@
 feature: billing
 guardian: guardian-billing
 doc_type: boundaries
-source_commit: cb5f3d9
-updated: 2026-10-23
+source_commit: eae82a6
+updated: 2026-10-30
 tags: [guardian/billing, doc/boundaries]
 ---
-
-> [!WARNING] Diekstrak dari commit cb5f3d9. Perubahan payment/wallet yang belum di-commit di main saat 2026-10-23 tidak tercakup; jalankan sinkron Vault setelah perubahan itu di-merge.
 
 # Kapabilitas & Batasan: Dompet Koin & Ledger (Billing)
 
@@ -56,6 +54,9 @@ Hal-hal yang secara sah menjadi wewenang dan kapabilitas domain Dompet Koin & Le
 9. **Penyelenggaraan Kanal Realtime SSE Bebas Polling**:
    - Mengoperasikan streaming SSE pelanggan `/invoices/events` (`apps/api/src/routes/wallet.ts:145-202`) dan admin `/admin/invoices/events` (`apps/api/src/routes/wallet.ts:299-356`).
    - Menyalurkan event melalui Redis Multiplexer (`apps/api/src/lib/redis-multiplexer.ts:1-101`) dan mengirimkan denyut jantung `:ping` tiap 15 detik untuk membersihkan koneksi zombie.
+10. **Perlindungan Finansial Nol-Sentuhan (Zero-Touch Financial Shield) & Zero Auto-Deduction**:
+    - Memastikan bahwa integrasi etalase galeri ke Studio AI (`satulabs:pending_remix`) hanya mengisi formulir antarmuka dan tidak pernah memotong atau menahan saldo koin Sparks secara otomatis (`apps/web/hooks/use-generate-studio.ts:721-742`).
+    - Pengujian yang mengeksekusi pemotongan saldo atau siklus debit ledger diisolasi mutlak pada Fase 5 dan dikunci (`LOCKED_AWAITING_USER_APPROVAL`) hingga persetujuan manual eksplisit diberikan oleh User.
 
 ---
 
@@ -79,6 +80,8 @@ Batasan tegas (*strict boundaries*) yang dilarang keras dilakukan oleh domain Bi
    - Tagihan yang telah lunas bersifat final dan tidak boleh diubah statusnya menjadi `canceled` atau `rejected` (`apps/api/src/wallet/service.ts:515`, `apps/api/src/wallet/service.ts:634`, `apps/api/src/wallet/service.ts:686`).
 8. **Dilarang Melakukan Client-Side Pagination atau Slicing pada Tabel Data**:
    - Frontend dilarang mengambil seluruh data transaksi/tagihan lalu memotong array via `.slice()`. Seluruh paginasi, pengurutan, dan penyaringan wajib diselesaikan di layer database PostgreSQL (ADR 0018: `docs/adr/0018-server-side-pagination-sorting-filtering.md:1-50`).
+9. **Dilarang Memutasi Saldo atau Mengubah Status Transaksi Otomatis dari Saluran Pengaduan Pelanggan (Zero-Touch Financial Shield)**:
+   - Pengaduan pelanggan via `/app/support` (`POST /customer/support`) murni merupakan kanal komunikasi satu arah melalui email. Sistem dilarang secara otomatis mengembalikan dana (*auto-refund*), melepas hold saldo (*auto-release*), atau mengubah status invoice tanpa melalui proses kurasi dan persetujuan manual administrator di `/admin/invoices` atau `/admin/topup/poin/:userId` (`docs/architecture/TASK-20261030-CUSTOMER-SUPPORT.arch.md:32-35`).
 
 ---
 

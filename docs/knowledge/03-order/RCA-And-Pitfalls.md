@@ -2,12 +2,12 @@
 feature: order
 guardian: guardian-order
 doc_type: rca
-source_commit: cb5f3d9
-updated: 2026-10-23
+source_commit: 443d46f
+updated: 2026-10-24
 tags: [guardian/order, doc/rca]
 ---
 
-> [!WARNING] Diekstrak dari commit cb5f3d9. Perubahan payment/wallet yang belum di-commit di main saat 2026-10-23 tidak tercakup; jalankan sinkron Vault setelah perubahan itu di-merge.
+> [!WARNING] Diekstrak dari commit 443d46f. Perubahan payment/wallet yang belum di-commit di main saat 2026-10-24 tidak tercakup; jalankan sinkron Vault setelah perubahan itu di-merge.
 
 # Riwayat RCA & Pitfalls: Katalog Paket & Pembayaran (Order)
 
@@ -47,11 +47,22 @@ Dokumen ini mencatat potensi jebakan teknis (*known pitfalls*), rangkuman inside
    - *Penyebab*: Validasi berkas hanya memeriksa ekstensi nama file (*filename extension*).
    - *Pencegahan*: Endpoint `POST /invoices/:id/proof` (`apps/api/src/wallet/service.ts:416-421`) memvalidasi header MIME type berkas secara ketat terhadap himpunan whitelist (`ALLOWED_PROOF`: `image/jpeg`, `image/png`, `image/webp`, `application/pdf`) dan membatasi ukuran maksimal 5 MB (`MAX_PROOF_BYTES`).
 
+7. **Ketidaksesuaian Standar HTTP Status SNAP API & Canonical Path Webhook DANA (`RCA-2026-10-24`)**:
+   - *Gejala*: Notifikasi *Finish Notify* dari DANA Sandbox gagal diverifikasi (*Invalid Signature*), atau webhook error mengembalikan status HTTP 200 OK alih-alih HTTP 401/404/500 sesuai standar DANA SNAP API, serta kegagalan validasi otentikasi tersamarkan menjadi respons sukses palsu (`2005600`).
+   - *Penyebab*: Endpoint `POST /webhooks/dana` (`apps/api/src/routes/payment.ts:437-538`) mengembalikan status HTTP 200 saat `AuthError` dengan payload `responseCode: "2005600"` atau saat gateway tidak terkonfigurasi (`5005601`). Selain itu, `DanaPaymentProvider` (`packages/providers-dana/src/dana-payment.ts:34-173`) secara default menggunakan hardcoded path `/api/webhooks/dana` pada string kanonikal RSA-SHA256 sehingga tidak cocok dengan path penerima `/webhooks/dana`.
+   - *Pencegahan*: Status HTTP wajib selaras dengan 3 digit pertama SNAP responseCode (HTTP 200 untuk `2005600`, HTTP 401 untuk `4015600`, HTTP 404 untuk `4045600`, HTTP 500 untuk `5005601`). Path kanonikal dinamis wajib diteruskan dari request aktual (`req.url`), dan raw body dipreservasi untuk kalkulasi hash SHA256.
+
 ---
 
 ## Riwayat RCA
 
 Berikut adalah arsip dokumen insiden dan investigasi teknis terkait domain Katalog Paket & Pembayaran:
+
+- [[../../rca/RCA-2026-10-24-DANA-WEBHOOK-AND-UAT-CHANGES.md|RCA: Analisis Bug Webhook DANA & Perubahan Terkait scratch_dana_uat]]
+  - *File Dokumen*: `docs/rca/RCA-2026-10-24-DANA-WEBHOOK-AND-UAT-CHANGES.md`
+  - *Tanggal Kejadian*: 24 Oktober 2026.
+  - *Akar Masalah*: Pelanggaran kepatuhan standar SNAP API pada endpoint webhook DANA `POST /webhooks/dana` (`apps/api/src/routes/payment.ts:437-538`) yang mengembalikan HTTP 200 untuk error internal 5005601 dan menyamarkan `AuthError` menjadi sukses palsu (`2005600`); ketidaksinkronan path kanonikal (`/api/webhooks/dana` vs `/webhooks/dana`) pada verifikasi RSA-SHA256 (`packages/providers-dana/src/dana-payment.ts:34-173`); serta keberadaan artefak pengujian lokal eksternal `scratch_dana_uat` yang diabaikan pada `.gitignore` (`c5d6cbe07bb`) demi mengisolasi kredensial Sandbox dan runner pihak ketiga.
+  - *Solusi & Mitigasi*: Standardisasi kode status HTTP sesuai spesifikasi SNAP (200, 401, 404, 500), penghapusan penyamaran error otentikasi/validasi menjadi respons sukses, dinamisasi penentuan path kanonikal webhook dari request aktual, preservasi raw body untuk hashing SHA256, dan pembuatan regression test suite di `apps/api/src/wallet/wallet.test.ts`.
 
 - [[../../rca/RCA-2026-10-09-PACKAGE-CATALOG-CACHE-SYNC.md|RCA: Paket Sparks Baru Tidak Langsung Muncul di Halaman /app/order]]
   - *File Dokumen*: `docs/rca/RCA-2026-10-09-PACKAGE-CATALOG-CACHE-SYNC.md`

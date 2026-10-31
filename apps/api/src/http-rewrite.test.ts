@@ -35,6 +35,8 @@ test("strips /api prefix then maps legacy customer paths", () => {
   assert.equal(rewriteRequestUrl("/api/auth/otp/verify", "POST"), "/auth/otp-validation");
   assert.equal(rewriteRequestUrl("/api/auth/otp/request", "POST"), "/auth/otp");
   assert.equal(rewriteRequestUrl("/api/auth/otp", "POST"), "/auth/otp");
+  assert.equal(rewriteRequestUrl("/api/support", "POST"), "/customer/support");
+  assert.equal(rewriteRequestUrl("/support", "POST"), "/customer/support");
 });
 
 test("maps admin legacy paths", () => {

@@ -23,6 +23,7 @@ export function mapLegacyPath(method: string, path: string): string {
   if (m === "POST" && path === "/user/login") return "/customer/login";
   if ((m === "GET" || m === "PATCH" || m === "PUT") && path === "/user/profile") return "/customer/profile";
   if (m === "POST" && (path === "/user/logout" || path === "/auth/logout")) return "/customer/logout";
+  if (m === "POST" && path === "/support") return "/customer/support";
 
   if (m === "POST" && path === "/auth/otp/verify") return "/auth/otp-validation";
   if (m === "POST" && path === "/auth/otp/request") return "/auth/otp";

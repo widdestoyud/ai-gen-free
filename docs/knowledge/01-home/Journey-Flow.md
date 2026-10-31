@@ -2,8 +2,8 @@
 feature: home
 guardian: guardian-home
 doc_type: journey
-source_commit: cb5f3d9
-updated: 2026-10-23
+source_commit: eae82a6
+updated: 2026-10-30
 tags: [guardian/home, doc/journey]
 ---
 
@@ -127,10 +127,67 @@ sequenceDiagram
 
 | Langkah | Layar | Hook | FE endpoint | BE route | Service/Worker | Data |
 |---|---|---|---|---|---|---|
-| 1. Pencatatan Aksi User | Backend Services (`apps/api/src/`) | - | - | Dipicu internal controller | `recordUserActivity` (`apps/api/src/activity/service.ts:16-49`) | `prisma.userActivityLog` (`prisma/schema.prisma:394-413`) |
+| 1. Pencatatan Aksi User | Backend Services (`apps/api/src/`) | - | - | Dipicu internal controller | `recordUserActivity` (`apps/api/src/activity/service.ts:16-49`) (mencakup auth, generate, billing, dan `SUPPORT_REQUEST_SENT` di `apps/api/src/auth/service.ts:1984-1992`) | `prisma.userActivityLog` (`prisma/schema.prisma:394-413`) |
 | 2. Background File Log Watcher | Daemon Service (`apps/telemetry/`) | - | - | `POST /api/logs/sync` | `syncLogFiles` (`apps/telemetry/src/log-sync.ts:230-295`) | Berkas lokal `logs/*.log` |
 | 3. Ingest Log Database | Telemetry API (`apps/telemetry/`) | - | `POST /api/ingest` | `/api/ingest` | Handler `POST /api/ingest` (`apps/telemetry/src/index.ts:216-258`) | `prisma.systemLog` (`prisma/schema.prisma:368-392`) |
 | 4. Akses Halaman Audit Admin | `/admin/audit` (`apps/web/app/admin/audit/page.tsx:61-83`) | - | `GET /api/admin/audit` | `/admin/audit` | `fetchAdminApi` (`apps/web/lib/server-api.ts:62-81`) | Session admin |
 | 5. Pemuatan Audit Log Server | `apps/web/app/admin/audit/page.tsx:28` | - | `GET /api/admin/audit` | `/admin/audit` | `listAuditLogs` (`apps/api/src/admin/service.ts:708-755`) | `prisma.auditLog` (`prisma/schema.prisma:316-329`) |
 | 6. Render Daftar Audit | `AdminAuditPageView` (`apps/web/views/admin/audit/admin-audit-view.tsx:6-34`) | - | - | - | `AdminAuditList` (`apps/web/views/admin/audit/components/audit-list.tsx:32-212`) | Komponen Mantine Paper & Pagination |
-| 7. Inspeksi Aktivitas Spesifik User | Admin User Detail (`apps/web/views/admin/users/components/user-detail.tsx:40-70`) | - | `GET /api/admin/users/:id/activities` | `/admin/users/:id/activities` | `listUserActivities` (`apps/api/src/activity/service.ts:51-98`) | `prisma.userActivityLog` (`prisma/schema.prisma:394-413`) |
+| 7. Inspeksi Aktivitas Spesifik User | Admin User Detail (`apps/web/views/admin/users/components/user-detail.tsx:40-70`) & `UserActivityTable` (`apps/web/views/admin/users/components/user-activity-table.tsx:30-34`) | - | `GET /api/admin/users/:id/activities` | `/admin/users/:id/activities` | `listUserActivities` (`apps/api/src/activity/service.ts:51-98`) (menampilkan label `apps/web/lib/admin.ts:95-96`) | `prisma.userActivityLog` (`prisma/schema.prisma:394-413`) |
+
+---
+
+## Journey 4: Eksplorasi Etalase Publik → `ShowcaseInspectorModal` → Coba di Studio (`satulabs:pending_remix`) → Login/Register → Auto-Fill `/app/generate`
+
+Alur saat pengunjung beranda mengeksplorasi etalase kurasi galeri (`LandingModels`), membuka dialog inspeksi karya untuk melihat prompt dan model kanonik, memilih opsi "Coba Prompt Ini di Studio", dialihkan melalui proses autentikasi akun, lalu tiba di antarmuka Studio AI `/app/generate` dengan seluruh konfigurasi prompt terisi otomatis tanpa auto-submit.
+
+### Diagram Alur Interaksi (Journey 4)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor User as Pengunjung / User
+  participant Models as LandingModels (apps/web/views/landing)
+  participant Modal as ShowcaseInspectorModal (apps/web/views/landing)
+  participant LandingHook as useLandingPage (apps/web/hooks)
+  participant Storage as sessionStorage (satulabs:pending_remix)
+  participant AuthBFF as guardian-auth (Login / Register / OTP)
+  participant StudioPage as /app/generate (apps/web/app/app/generate)
+  participant StudioHook as useGenerateStudio (apps/web/hooks)
+
+  User->>Models: Klik salah satu kartu showcase galeri
+  Models->>LandingHook: showcase.openInspector(item)
+  LandingHook->>Modal: Set opened=true & item=item
+  Modal-->>User: Tampilkan pratinjau AVIF/WebM, Prompt, Model Kanonik, Rasio, & Sparks
+
+  User->>Modal: Klik tombol "Coba Prompt Ini di Studio"
+  Modal->>LandingHook: handleTryPromptInStudio(item)
+  LandingHook->>Storage: setPendingRemix({ prompt, modelId, mediaType, aspectRatio, ts })
+  LandingHook->>Modal: closeInspector()
+
+  alt Pengguna Belum Login
+    LandingHook->>AuthBFF: login.openLogin()
+    AuthBFF-->>User: Tampilkan LoginModal (atau Register/OTP challenge)
+    User->>AuthBFF: Selesaikan otentikasi akun
+    AuthBFF->>StudioPage: Redirect ke /app/generate (sessionStorage tetap utuh)
+  else Pengguna Sudah Login
+    LandingHook->>StudioPage: router.push('/app/generate')
+  end
+
+  StudioPage->>StudioHook: Inisialisasi hook useGenerateStudio
+  StudioHook->>Storage: consumePendingRemix() (read-once & hapus key)
+  StudioHook->>StudioHook: setPrompt, setMediaType, setAspectRatio, setModelId
+  StudioHook-->>User: Form Studio terisi lengkap & fokus di textarea (Zero Auto-Submit)
+  Note over User,StudioHook: Pengguna meninjau Sparks & menekan tombol Generate secara manual (Fase 5 Gate)
+```
+
+### Tabel Rantai Telusur Langkah (Journey 4)
+
+| Langkah | Layar | Hook | FE endpoint | BE route | Service/Worker | Data |
+|---|---|---|---|---|---|---|
+| 1. Memuat Galeri Showcase | `/` (`apps/web/app/page.tsx:1-124`) | `useShowcase` (`apps/web/hooks/use-showcase.ts:30-80`) | `GET /api/catalog/showcase` | `/catalog/showcase` | `listPublicShowcase` (`apps/api/src/showcase/service.ts:29-88`) | `prisma.showcaseItem` (`prisma/schema.prisma:450-480`) |
+| 2. Klik Kartu Showcase | `LandingModels` (`apps/web/views/landing/components/landing-models.tsx:50-130`) | `useShowcase` (`apps/web/hooks/use-showcase.ts:85-110`) | - | - | State `inspectorItem` | Objek `PublicShowcaseItem` |
+| 3. Inspeksi Modal Karya | `ShowcaseInspectorModal` (`apps/web/views/landing/components/showcase-inspector-modal.tsx:1-198`) | - | `GET /api/catalog/showcase/:id/media` | `/catalog/showcase/:id/media` | `handleGetShowcaseMedia` (`apps/api/src/routes/showcase.ts:68-114`) | Streaming AVIF / WebM |
+| 4. Klik Coba di Studio | `ShowcaseInspectorModal` (`apps/web/views/landing/components/showcase-inspector-modal.tsx:150-180`) | `useLandingPage` (`apps/web/hooks/use-landing-page.ts:93-118`) | - | - | `setPendingRemix` (`apps/web/lib/studio-config.ts:50-80`) | `sessionStorage` (`satulabs:pending_remix`) |
+| 5. Autentikasi Pengunjung | `LoginModal` (`apps/web/views/landing/components/login-modal.tsx:1-181`) | `useLogin` (`apps/web/hooks/use-login.ts:31-120`) | `POST /api/user/login` | `/customer/login` | `apps/api/src/auth/service.ts:590-640` | `guardian-auth` |
+| 6. Mendarat di Studio AI | `/app/generate` (`apps/web/app/app/generate/page.tsx:1-35`) | `useGenerateStudio` (`apps/web/hooks/use-generate-studio.ts:721-742`) | - | - | `consumePendingRemix` (`apps/web/lib/studio-config.ts:65-85`) | Auto-fill state klien (Prompt, Rasio, Model) |

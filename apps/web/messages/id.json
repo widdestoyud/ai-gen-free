@@ -52,6 +52,7 @@
     "billing": "Tagihan & Saldo",
     "order": "Pesanan",
     "profile": "Profil",
+    "support": "Bantuan & Pengaduan",
     "admin": "Panel Admin",
     "logout": "Keluar",
     "sparks": "Sparks",
@@ -724,7 +725,20 @@
       "tag_video": "Video",
       "view_details": "Lihat Rincian",
       "use_prompt": "Gunakan Deskripsi",
-      "more_options": "Pilihan Lainnya"
+      "more_options": "Pilihan Lainnya",
+      "load_more": "Muat Lebih Banyak",
+      "inspector": {
+        "badge_image": "Kreasi Gambar AI",
+        "badge_video": "Kreasi Video AI",
+        "prompt_label": "Deskripsi Prompt",
+        "btn_copy_prompt": "Salin Prompt",
+        "btn_copied": "Tersalin!",
+        "meta_model": "Model Kanonik",
+        "meta_ratio": "Rasio Aspek",
+        "meta_sparks": "Estimasi Biaya",
+        "sparks_value": "{cost} Sparks",
+        "btn_try_studio": "Coba Prompt Ini di Studio"
+      }
     },
     "privacy": {
       "tag": "BEBAS BERKREASI · PRIVASI TETAP NOMOR SATU",
@@ -750,6 +764,9 @@
       "terms": "Ketentuan Layanan",
       "privacy": "Kebijakan Privasi",
       "support": "Pusat Bantuan",
+      "contact_eyebrow": "Hubungi Kami",
+      "contact_title": "Siap mewujudkan ide visual Anda?",
+      "status_ok": "Sistem Normal",
       "copyright": "© {year} satulabs.id"
     }
   },
@@ -958,5 +975,36 @@
       "btn_confirm": "Setuju & Lanjutkan",
       "btn_close": "Tutup"
     }
+  },
+  "support": {
+    "title": "Bantuan & Pengaduan Pelanggan",
+    "subtitle": "Sampaikan kendala pembayaran, saldo Sparks, proses render AI, atau pertanyaan akun Anda. Tim kami akan membalas langsung ke email akun Anda.",
+    "account_notice_label": "Balasan akan dikirim ke email akun Anda:",
+    "account_notice_hint": "Anda tidak perlu mengetik alamat email. Identitas akun Anda terhubung secara otomatis dan aman.",
+    "category_label": "Kategori Topik",
+    "category_placeholder": "Pilih kategori topik bantuan",
+    "categories": {
+      "invoice": "Pembayaran & Invoice",
+      "billing": "Tagihan & Saldo Sparks",
+      "generate": "Render AI & Pemotongan Saldo",
+      "account": "Akun & Keamanan",
+      "other": "Pertanyaan & Masukan Lainnya"
+    },
+    "placeholders": {
+      "invoice": "Tuliskan detail kendala pembayaran Anda dan sertakan Nomor Invoice secara manual (contoh: Invoice INV-594DDBBF sudah dibayar namun Sparks belum masuk)...",
+      "billing": "Tuliskan detail kendala terkait saldo atau riwayat mutasi Sparks pada akun Anda...",
+      "generate": "Tuliskan kendala proses render dan sertakan ID Job secara manual jika ada (contoh: Job ID cmt... gagal atau memotong Sparks tidak sesuai)...",
+      "account": "Tuliskan kendala terkait akses akun, pengaturan profil, OTP, atau keamanan akun Anda...",
+      "other": "Tuliskan pertanyaan, saran, atau kendala lain yang Anda alami di platform SatuLabs..."
+    },
+    "message_label": "Detail Pesan / Pengaduan",
+    "message_hint": "Minimal 10 karakter, maksimal 2.000 karakter.",
+    "char_count": "{count} / 2.000 karakter",
+    "submit_btn": "Kirim Pesan Bantuan",
+    "submitting_btn": "Mengirim...",
+    "success_title": "Laporan Bantuan Terkirim",
+    "success_body": "Pesan Anda telah diterima oleh tim dukungan SatuLabs. Kami akan meninjau laporan Anda dan mengirimkan balasan ke alamat email akun Anda.",
+    "reference_id": "ID Referensi Transaksi",
+    "validation_error": "Mohon pilih kategori yang valid dan tuliskan pesan antara 10 hingga 2.000 karakter."
   }
 }

@@ -36,9 +36,12 @@ doc_type: moc
 | `/privacy` | `apps/web/app/privacy/page.tsx` | PrivacyPageView (`@/views/privacy`) | home | - |
 | `/terms` | `apps/web/app/terms/page.tsx` | TermsPageView (`@/views/terms`) | home | - |
 | `/admin/audit` | `apps/web/app/admin/audit/page.tsx` | AdminAuditPageView (`@/views/admin/audit`) | home | - |
+| `/admin/showcase` | `apps/web/app/admin/showcase/page.tsx` | AdminShowcaseView (`@/views/admin/showcase`) | home | - |
+| `/admin/legal` | `apps/web/app/admin/legal/page.tsx` | AdminLegalView (`@/views/admin/legal`) | home | - |
 | `/auth/email` | `apps/web/app/auth/email/page.tsx` | EmailValidationView (`@/views/auth`) | auth | - |
 | `/auth/password` | `apps/web/app/auth/password/page.tsx` | ResetPasswordView (`@/views/auth`) | auth | - |
 | `/app/profile` | `apps/web/app/app/profile/page.tsx` | ProfilePageView (`@/views/app/profile`) | auth | - |
+| `/app/support` | `apps/web/app/app/support/page.tsx` | SupportPageView (`@/views/app/support`) | auth | home, order, billing, generate |
 | `/admin/login` | `apps/web/app/admin/login/page.tsx` | AdminLoginPage (`apps/web/app/admin/login/page.tsx`) | auth | - |
 | `/admin/users` | `apps/web/app/admin/users/page.tsx` | AdminUsersPageView (`@/views/admin/users`) | auth | - |
 | `/admin/users/[id]` | `apps/web/app/admin/users/[id]/page.tsx` | AdminUserDetail (`@/views/admin/users/components/user-detail`) | auth | billing, home |
@@ -118,10 +121,15 @@ doc_type: moc
 | GET | `/api/customer/profile` | `/customer/profile` | auth | - |
 | PATCH | `/api/customer/profile` | `/customer/profile` | auth | - |
 | PUT | `/api/customer/profile` | `/customer/profile` | auth | - |
+| POST | `/api/support` | `/customer/support` | auth | home, order, billing, generate |
+| POST | `/api/customer/support` | `/customer/support` | auth | home, order, billing, generate |
 | GET | `/api/me` | `/customer/profile` | auth | generate |
 | GET | `/api/wallet` | `/customer/coin` | billing | generate, order |
 | GET | `/api/wallet/ledger` | `/customer/coin/ledger` | billing | - |
 | GET | `/api/catalog/generate` | `/customer/models` | generate | - |
+| GET | `/api/catalog/showcase` | `/catalog/showcase` | home | - |
+| GET | `/api/catalog/showcase/:id/media` | `/catalog/showcase/:id/media` | home | - |
+| GET | `/api/catalog/legal/:slug` | `/catalog/legal/:slug` | home | - |
 | GET | `/api/catalog/topup` | `/customer/packages` | order | - |
 | POST | `/api/invoices` | `/invoices` | order | - |
 | GET | `/api/invoices` | `/invoices` | billing | order |
@@ -155,6 +163,7 @@ doc_type: moc
 | GET | `/api/admin/jobs` | `/admin/jobs` | generate | - |
 | GET | `/api/admin/jobs/:id` | `/admin/jobs/:id` | generate | - |
 | GET | `/api/admin/jobs/:id/file` | `/admin/jobs/:id/file` | generate | - |
+| POST | `/api/admin/jobs/:id/promote-showcase` | `/admin/jobs/:id/promote-showcase` | generate | home |
 | GET | `/api/admin/invoices` | `/admin/invoices` | billing | - |
 | GET | `/api/admin/invoices/events` | `/admin/invoices/events` | billing | - |
 | GET | `/api/admin/invoices/:id/proof` | `/admin/invoices/:id/proof` | billing | - |
@@ -165,6 +174,12 @@ doc_type: moc
 | GET | `/api/admin/invoices/:id/payment-status` | `/admin/invoices/:id/payment-status` | billing | - |
 | GET | `/api/admin/notifications` | `/admin/notifications` | billing | - |
 | GET | `/api/admin/audit` | `/admin/audit` | home | - |
+| GET | `/api/admin/showcase` | `/admin/showcase` | home | - |
+| POST | `/api/admin/showcase` | `/admin/showcase` | home | - |
+| PATCH | `/api/admin/showcase/:id` | `/admin/showcase/:id` | home | - |
+| DELETE | `/api/admin/showcase/:id` | `/admin/showcase/:id` | home | - |
+| GET | `/api/admin/legal` | `/admin/legal` | home | - |
+| PUT | `/api/admin/legal/:slug` | `/admin/legal/:slug` | home | - |
 | GET | `/api/admin/packages` | `/admin/packages` | order | - |
 | POST | `/api/admin/packages` | `/admin/packages` | order | - |
 | GET | `/api/admin/packages/:id` | `/admin/packages/:id` | order | - |

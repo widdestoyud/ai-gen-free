@@ -2,7 +2,7 @@
 feature: home
 guardian: guardian-home
 doc_type: boundaries
-source_commit: 2bb92f2
+source_commit: eae82a6
 updated: 2026-10-30
 tags: [guardian/home, doc/boundaries]
 ---
@@ -38,7 +38,7 @@ Hal-hal yang secara sah menjadi kapabilitas domain Home & Telemetry:
    - Melakukan handoff pengunjung ke checkout pesanan `/checkout?packageId=...` yang dimiliki oleh `guardian-order` (`apps/web/views/landing/landing-view.tsx:70-72`).
 7. **Observabilitas & Audit Aktivitas**:
    - Menyediakan panel admin audit log jejak perubahan di `/admin/audit` (`apps/web/app/admin/audit/page.tsx:61-83`).
-   - Mencatat setiap interaksi sistem oleh pengguna ke dalam `UserActivityLog` secara asinkron tanpa memblokir request transaksi (`apps/api/src/activity/service.ts:16-49`).
+   - Mencatat setiap interaksi sistem oleh pengguna ke dalam `UserActivityLog` secara asinkron tanpa memblokir request transaksi (`apps/api/src/activity/service.ts:16-49`), termasuk aksi pengiriman bantuan pelanggan `SUPPORT_REQUEST_SENT` dari `/app/support` (`apps/api/src/auth/service.ts:1984-1992`). Tabel aktivitas pengguna admin (`UserActivityTable` di `apps/web/views/admin/users/components/user-activity-table.tsx:30-34`) mengenali aksi ini dengan label "Kirim Tiket Bantuan" (`apps/web/lib/admin.ts:95-96`) dan badge warna "cyan".
    - Mengoperasikan microservice observabilitas telemetry terpisah di port 5050 untuk memantau metrik Redis, antrean BullMQ, dan histori log sistem (`apps/telemetry/src/index.ts:17-327`).
 
 ---

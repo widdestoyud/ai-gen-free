@@ -280,6 +280,18 @@ export function AppWorkspace({ children }: { children: ReactNode }) {
                     </div>
                   ) : null}
 
+                  {/* Bantuan & Pengaduan */}
+                  <Menu.Item
+                    component={Link}
+                    href="/app/support"
+                    prefetch={true}
+                    leftSection={<AppIcon name="info" size={16} />}
+                    className={classes.menuItem}
+                    onClick={() => close()}
+                  >
+                    {t("support")}
+                  </Menu.Item>
+
                   <Menu.Divider style={{ borderColor: "rgba(255, 255, 255, 0.1)" }} />
 
                   {/* 4. Keluar */}

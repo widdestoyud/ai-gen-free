@@ -14,7 +14,12 @@ export type {
   ProviderHandle,
   ProviderStatus,
 } from "./ports/generation.js";
-export type { EmailPort } from "./ports/email.js";
+export {
+  SUPPORT_CATEGORIES,
+  type SupportCategory,
+  type SendSupportEmailParams,
+  type EmailPort,
+} from "./ports/email.js";
 export type {
   ObjectStorage,
   ObjectStorageDriver,
@@ -27,6 +32,8 @@ export type {
   PaymentGatewayDriver,
   CreatePaymentInput,
   CreatePaymentResult,
+  CancelPaymentInput,
+  CancelPaymentResult,
   NotificationVerifyResult,
   PaymentStatusResult,
   GatewayFrontendConfig,

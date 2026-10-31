@@ -27,9 +27,11 @@ const FILTER_ACTIONS = [
   { value: "upload", label: "Unggah Media (upload.*)" },
   { value: "billing", label: "Beli Koin & Billing (billing.*)" },
   { value: "profile", label: "Perubahan Profil (profile.*)" },
+  { value: "SUPPORT_REQUEST_SENT", label: "Tiket Bantuan (SUPPORT_REQUEST_SENT)" },
 ];
 
 function getActionBadgeColor(action: string): string {
+  if (action === "SUPPORT_REQUEST_SENT" || action.startsWith("support.")) return "cyan";
   if (action.startsWith("auth.")) return "blue";
   if (action.startsWith("generate.")) return "violet";
   if (action.startsWith("upload.")) return "teal";

@@ -2,12 +2,12 @@
 feature: generate
 guardian: guardian-generate
 doc_type: rca-pitfalls
-source_commit: cb5f3d9
-updated: 2026-10-23
+source_commit: 443d46f
+updated: 2026-10-26
 tags: [guardian/generate, doc/rca-pitfalls]
 ---
 
-> [!WARNING] Diekstrak dari commit cb5f3d9. Perubahan generate/library yang belum di-commit di main saat 2026-10-23 tidak tercakup; jalankan sinkron Vault setelah perubahan itu di-merge.
+> [!WARNING] Diekstrak dari commit 443d46f. Perubahan generate/library yang belum di-commit di main saat 2026-10-26 tidak tercakup; jalankan sinkron Vault setelah perubahan itu di-merge.
 
 # Analisis Akar Masalah (RCA) & Jebakan Umum: Studio AI, Eksekusi Job & Media Library (Generate)
 
@@ -54,6 +54,11 @@ Kumpulan kesalahan teknis dan celah arsitektur yang sering muncul:
 - **Penyebab**: Pemeriksaan kecukupan saldo dan penahanan poin dilakukan di luar transaksi terkunci.
 - **Pencegahan**: Submit pekerjaan wajib dieksekusi di dalam transaksi Prisma serial yang diawali dengan *pessimistic row locking* `SELECT "userId" FROM "Wallet" WHERE "userId" = ... FOR UPDATE` dan diverifikasi terhadap constraint unik `@@unique([userId, idempotencyKey])` (`apps/api/src/jobs/service.ts:84-113`, `prisma/schema.prisma:205`).
 
+### 8. Penimpaan Dimensi Rasio Aspek di Bawah Ambang Batas Minimum Upstream (ByteDance Seedream) & Misklasifikasi False W002
+- **Gejala**: Pengguna spicy mode memilih rasio `9:16` (Vertical), job inferensi gagal dan menampilkan pesan false policy violation `W002` ("Maaf, prompt Anda belum dapat diproses karena mengandung konsep atau kata yang tidak sesuai dengan pedoman keamanan...").
+- **Penyebab**: Frontend mengirimkan parameter dimensi eksplisit `size: "576x1024"` (luas 589.824 px < batas minimum ByteDance 921.600 px) yang menimpa mapping resolusi aman `SEEDREAM_SIZE_BY_ASPECT["9:16"] = "800x1424"`. Upstream ByteDance menolak dengan `fail_code: "InvalidParameter"` yang secara keliru dipetakan oleh `isPolicyFailCode` menjadi `PROVIDER_POLICY` (`W002`).
+- **Pencegahan**: Jangan biarkan dimensi mentah klien menimpa pemetaan resolusi jika luas pikselnya di bawah ambang batas minimum vendor ($\ge 921.600$ piksel). Hapus `"invalidparameter"` dari `isPolicyFailCode` di `packages/providers-siray/src/map.ts` agar diklasifikasikan sebagai error teknis vendor `W004` (`PROVIDER_ERROR`). Tautan referensi: `[[docs/rca/RCA-2026-10-26-spicy-size-w002-misclassification.md]]`.
+
 ---
 
 ## Riwayat RCA
@@ -72,6 +77,11 @@ Dokumen analisis akar masalah mendalam yang relevan dengan domain Studio AI, Eks
    - **Tanggal**: 2026 · **Severity**: High (Security & Information Disclosure).
    - **Akar Masalah**: Blok penanganan kesalahan backend melempar detail mentah pesan galat PostgreSQL/Prisma langsung ke peramban.
    - **Solusi Terpasang**: Sanitasi pesan galat terpusat via `sendError` Fastify, konversi ke kode kesalahan terstandarisasi (`E001`, `E002`, `B001`), dan penyembunyian stack trace teknis pada lingkungan produksi.
+4. **[[docs/rca/RCA-2026-10-26-spicy-size-w002-misclassification.md|RCA: Misklasifikasi Resolusi Gambar Bytedance Seedream 5.0 Pro (InvalidParameter) Menjadi False Policy Violation (W002)]]** ([Tautan Langsung](../../rca/RCA-2026-10-26-spicy-size-w002-misclassification.md)):
+   - **Tanggal**: 2026-10-26 · **Severity**: High (False Censorship / Prompt Policy Misclassification).
+   - **Tautan**: `[[docs/rca/RCA-2026-10-26-spicy-size-w002-misclassification.md]]`
+   - **Akar Masalah**: Dimensi `576x1024` (< 921.600 px) menimpa `SEEDREAM_SIZE_BY_ASPECT` dan `isPolicyFailCode` salah mengelompokkan `InvalidParameter` ke `W002`.
+   - **Mitigasi**: Hapus `invalidparameter` dari filter policy Siray, validasi luas minimum piksel pada `buildSiraySubmitPayload`.
 
 ---
 

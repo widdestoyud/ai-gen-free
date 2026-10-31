@@ -2,7 +2,7 @@
 feature: auth
 guardian: guardian-auth
 doc_type: modules
-source_commit: 2bb92f2
+source_commit: eae82a6
 updated: 2026-10-30
 tags: [guardian/auth, doc/modules]
 ---
@@ -22,6 +22,7 @@ Daftar rute halaman Next.js yang menjadi kepemilikan guardian-auth:
 | `/auth/email` | `apps/web/app/auth/email/page.tsx:1-20` | `EmailValidationView` (`apps/web/views/auth/components/email-validation-view.tsx:1-22`) | auth | - | Halaman konfirmasi aktivasi email pengguna via tautan bertanda tangan |
 | `/auth/password` | `apps/web/app/auth/password/page.tsx:1-20` | `ResetPasswordView` (`apps/web/views/auth/components/reset-password-view.tsx:1-76`) | auth | - | Halaman penetapan kata sandi baru pasca verifikasi token lupa kata sandi |
 | `/app/profile` | `apps/web/app/app/profile/page.tsx:1-12` | `ProfilePageView` (`apps/web/views/app/profile/profile-view.tsx:1-10`) | auth | - | Halaman manajemen profil mandiri, data identitas, preferensi mode, dan ubah sandi |
+| `/app/support` | `apps/web/app/app/support/page.tsx:1-12` | `SupportPageView` (`apps/web/views/app/support/support-view.tsx:1-178`) | auth | home, order, billing, generate | Halaman pengaduan dan bantuan resmi pelanggan terautentikasi (5 kategori topik, placeholder dinamis, sanitasi anti-IDOR) |
 | `/admin/login` | `apps/web/app/admin/login/page.tsx:1-5` | Redirect ke `/admin` (`apps/web/views/admin/components/admin-login-form.tsx:1-42`) | auth | - | Rute pengalihan login internal admin ke panel `/admin` |
 | `/admin/users` | `apps/web/app/admin/users/page.tsx:1-84` | `AdminUsersPageView` (`apps/web/views/admin/users/admin-users-view.tsx:1-35`) | auth | - | Direktori manajemen seluruh akun pengguna terdaftar dengan fitur pencarian dan paginasi |
 | `/admin/users/[id]` | `apps/web/app/admin/users/[id]/page.tsx:1-40` | `AdminUserDetail` (`apps/web/views/admin/users/components/user-detail.tsx:1-161`) | auth | billing, home | Halaman rincian profil pengguna spesifik, saldo kredit, status, dan riwayat aktivitas |
@@ -34,6 +35,7 @@ Komponen antarmuka publik pendukung:
 - `OtpModal`: Dialog modal challenge verifikasi kode OTP 6-digit perangkat baru (`apps/web/components/otp-modal.tsx:1-155`).
 - `GoogleAuthButton`: Tombol interaksi masuk federasi Google OAuth 2.0 (`apps/web/components/google-auth-button.tsx:1-92`).
 - `AccountSettings`: Panel formulir pembaruan profil pengguna anti-IDOR (`apps/web/views/app/profile/components/account-settings.tsx:1-100`).
+- `SupportPageView`: Tampilan formulir pengaduan satu arah pelanggan terintegrasi email support (`apps/web/views/app/support/support-view.tsx:1-178`).
 
 ---
 
@@ -41,6 +43,10 @@ Komponen antarmuka publik pendukung:
 
 Controller logika di sisi klien sesuai ketentuan arsitektur ADR 0013:
 
+- `useSupport` (`apps/web/hooks/use-support.ts:1-135`):
+  - Mengelola state form bantuan (`category`, `message`, `submitting`, `error`, `success`, `transactionId`).
+  - Menghitung panjang karakter aktif dan memvalidasi batasan 10 hingga 2.000 karakter setelah di-*trim*.
+  - Mengirim payload JSON body `{ category, message }` ke `/api/support` dan menangani mapping error terstandarisasi.
 - `useLogin` (`apps/web/hooks/use-login.ts:14-118`):
   - Mengelola state form login, hashing SHA-256 klien, dan pembukaan `OtpModal`.
   - Mengelola cooldown timer 60 detik kirim ulang OTP.
@@ -82,6 +88,7 @@ Endpoint API yang dimiliki secara penuh oleh domain Autentikasi & Pengguna:
 | `POST` | `/api/auth/password-reset` | `/auth/password-reset` | `handlePasswordReset` | `apps/api/src/routes/auth.ts:542-575` |
 | `POST` | `/api/auth/password-reset-validation` | `/auth/password-reset-validation` | `handlePasswordResetValidation` | `apps/api/src/routes/auth.ts:577-601` |
 | `POST` | `/api/auth/password-reset-confirm` | `/auth/password-reset-confirm` | `handlePasswordResetConfirm` | `apps/api/src/routes/auth.ts:603-635` |
+| `POST` | `/api/support` / `/api/customer/support` | `/customer/support` | `handleCustomerSupport` | `apps/api/src/routes/auth.ts:642-706` |
 | `POST` | `/api/admin/login` | `/admin/login` | `handleAdminLogin` | `apps/api/src/routes/admin.ts:115-163` |
 | `POST` | `/api/admin/auth/logout` | `/admin/logout` | `handleAdminLogout` | `apps/api/src/routes/admin.ts:168-185` |
 | `GET` | `/api/admin/me` | `/admin/me` | `handleAdminMe` | `apps/api/src/routes/admin.ts:82` |
@@ -101,6 +108,8 @@ Endpoint API yang dimiliki secara penuh oleh domain Autentikasi & Pengguna:
 | `POST` | `/api/otp-validation` | BFF proxy route handler validasi OTP | `apps/web/app/api/[...path]/route.ts:10-50` |
 | `POST` | `/api/reset-password` | BFF proxy route handler permintaan token reset sandi | `apps/web/app/api/[...path]/route.ts:10-50` |
 | `POST` | `/api/reset-password-confirm` | BFF proxy route handler konfirmasi sandi baru | `apps/web/app/api/[...path]/route.ts:10-50` |
+| `POST` | `/api/support` | BFF proxy route handler pengiriman pengaduan pelanggan | `apps/web/app/api/support/route.ts:1-10` |
+| `POST` | `/api/customer/support` | Alias kanonik BFF proxy route handler pengaduan pelanggan | `apps/web/lib/api-mapping.ts:371-376` |
 
 ---
 
@@ -135,6 +144,8 @@ Fungsi internal backend, service domain, dan rute backend tanpa ekspos langsung 
 - `createSmtpMailer` (`apps/api/src/mail/smtp.ts:97-220`): Transporter email transaksional (`EmailPort`) untuk pengiriman OTP, verifikasi akun, dan reset sandi dengan DKIM signing dan header RFC 5322.
 - `resolveDkimConfig` (`apps/api/src/mail/smtp.ts:78-91`): Helper resolusi konfigurasi DKIM (domain, selector, RSA private key) dari environment dengan penanganan newline multiline string.
 - `generateAuthMessageId` (`apps/api/src/mail/smtp.ts:93-95`): Pembangkit format Message-ID kanonik RFC 5322 bertanda tangan tag auth (`<auth-${tag}-${timestamp}-${uuid}@satulabs.id>`).
+- `submitSupportRequest` (`apps/api/src/auth/service.ts:1932-1998`): Use case pengiriman formulir bantuan pelanggan dengan anti-IDOR (identitas diambil dari sesi server), penegakan rate limit 5x / 30m (`RateLimitConfig.supportRequest`), sanitasi HTML/header, transport email `EmailPort.sendSupportEmail`, dan pencatatan riwayat aktivitas `SUPPORT_REQUEST_SENT` secara *non-blocking*.
+- `sendSupportEmail` (`apps/api/src/mail/smtp.ts:249-318`): Implementasi `EmailPort` untuk pengiriman email bantuan ke `process.env.SUPPORT_EMAIL` (`support@satulabs.id`) dengan envelope domain resmi SatuLabs (`From: "<cleanEmail> via SatuLabs" <noreply@satulabs.id>`), `Reply-To: <userEmail>`, Message-ID RFC 5322 (`<support-${timestamp}-${cuid}@satulabs.id>`), dan DKIM signing.
 
 ---
 
@@ -145,7 +156,7 @@ Fungsi internal backend, service domain, dan rute backend tanpa ekspos langsung 
 3. **`packages/core/src/config`**: Konfigurasi terpusat batasan laju `RateLimitConfig` (`rate-limit.config.ts`) dan respon error/sukses `AuthResponses` (`responses.config.ts`).
 4. **`apps/web/lib/create-auth.ts`**: Pabrik konfigurasi NextAuth v5 untuk manajemen cookie JWT dan callback Google OAuth federasi.
 5. **`apps/web/middleware.ts`** (`apps/web/middleware.ts:24-56`): Edge middleware proteksi perimeter HTTP Basic Auth ketat untuk akses panel dan API admin (termasuk `/admin/showcase` dan `/admin/legal`).
-6. **`apps/api/src/mail/smtp.ts`** (`apps/api/src/mail/smtp.ts:1-220`): Adapter implementasi `EmailPort` nodemailer dengan DKIM signing terintegrasi, sanitasi layout preheader email tanpa `opacity: 0`, dan penegakan header RFC 5322.
+6. **`apps/api/src/mail/smtp.ts`** (`apps/api/src/mail/smtp.ts:1-319`): Adapter implementasi `EmailPort` nodemailer dengan DKIM signing terintegrasi, sanitasi layout preheader email tanpa `opacity: 0`, penegakan header RFC 5322, dan pengiriman email bantuan pelanggan `sendSupportEmail`.
 
 ---
 
