@@ -2,8 +2,8 @@
 feature: home
 guardian: guardian-home
 doc_type: rca
-source_commit: 2bb92f2
-updated: 2026-10-30
+source_commit: 5c6e501
+updated: 2026-11-01
 tags: [guardian/home, doc/rca]
 ---
 
@@ -48,6 +48,11 @@ Dokumen ini mencatat daftar potensi kesalahan teknis (*known pitfalls*), riwayat
      - Wajib menyematkan header RFC 8058: `List-Unsubscribe: <https://satulabs.id/terms>`, `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, serta `Precedence: bulk` (`apps/worker/src/legal-mailer.ts:135-139`).
      - Sematkan `replyTo: support@satulabs.id` dan format unik kanonik `messageId: <legal-${slug}-${Date.now()}-${uuid}@satulabs.id>` (`apps/worker/src/legal-mailer.ts:54, 66, 130-131`).
      - Aktifkan penandatanganan DKIM otomatis pada transporter worker via `resolveDkimConfig` (`apps/worker/src/legal-mailer.ts:17-30, 45-52`).
+
+7. **Email Transaksional Beranda Masuk Folder Spam (Jebakan Preheader Low-Contrast, Tiny Font, & Display Name Has Email)**:
+   - *Gejala*: Pengunjung yang mendaftar atau masuk dari modal auth beranda tidak menerima email OTP atau verifikasi di kotak masuk utama (masuk folder Spam/Junk akun @gmail.com dan @yahoo.com).
+   - *Penyebab*: Manipulasi CSS preheader `font-size: 1px`, `color: #0d0f14` identik dengan latar belakang yang memicu aturan SpamAssassin `HTML_FONT_LOW_CONTRAST` dan `HTML_FONT_TINY`, serta kemunculan karakter `@` pada Display Name pengirim bantuan (`FROM_NAME_HAS_EMAIL`).
+   - *Pencegahan*: Gunakan kontainer preheader tersembunyi standar modern `display: none; max-height: 0px; overflow: hidden; mso-hide: all;` (`apps/api/src/mail/smtp.ts:96-98`), sanitasi Display Name via `formatSupportSenderDisplayName` (`apps/api/src/mail/smtp.ts:57-77`), dan gunakan relay resmi Hostinger port 465 SSL/TLS (`apps/api/src/mail/smtp.ts:34-39, 168-177`).
 
 ---
 

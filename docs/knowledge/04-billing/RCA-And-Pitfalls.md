@@ -2,8 +2,8 @@
 feature: billing
 guardian: guardian-billing
 doc_type: rca
-source_commit: cb5f3d9
-updated: 2026-10-23
+source_commit: 5c6e501
+updated: 2026-11-01
 tags: [guardian/billing, doc/rca]
 ---
 
@@ -46,6 +46,11 @@ Dokumen ini mencatat potensi jebakan teknis (*known pitfalls*), rangkuman inside
    - *Gejala*: Saldo *held* pengguna bertambah terus sementara saldo *available* berkurang, padahal antrean pekerjaan AI sudah tidak berjalan.
    - *Penyebab*: Worker eksekusi AI mengalami kegagalan tak terduga (*crash* / OOM) sebelum sempat memanggil `releaseJob`.
    - *Pencegahan*: Rekonsiliasi berkala dilakukan pada pekerjaan AI berstatus gagal atau terhenti dengan memanggil `releaseJob({ userId, jobId, amount })` (`packages/wallet/src/ledger.ts:225-257`) untuk membatalkan entri hold menjadi `void` dan mengembalikan kuota koin pengguna ke saldo *available*.
+
+7. **Celah Eksploitasi Saldo via Otomasi Kompensasi pada Formulir Bantuan Pengguna**:
+   - *Gejala*: Penyerang mengirim tiket pengaduan berulang via `/customer/support` dengan harapan memicu auto-refund atau manipulasi saldo instan.
+   - *Penyebab*: Pengikatan logika mutasi kredit atau rollback transaksi secara otomatis pada handler pesan bantuan.
+   - *Pencegahan*: Larangan keras menyematkan automasi kompensasi saldo pada formulir aduan pengguna (`/customer/support`). Seluruh tiket bantuan kategori billing atau generate murni diteruskan via email terenkripsi SSL Hostinger (`apps/api/src/mail/smtp.ts:168-177, 290-355`) tanpa menyentuh tabel `Wallet` atau `LedgerEntry` (Zero-Touch Financial Shield, `apps/api/src/auth/service.ts:1932-1996`). Penyesuaian saldo hanya dapat dilakukan secara manual dan terkurasi oleh administrator berwenang melalui `/admin/topup/poin/:userId` (`apps/api/src/admin/service.ts:666-704`).
 
 ---
 

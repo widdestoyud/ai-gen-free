@@ -2,8 +2,8 @@
 feature: auth
 guardian: guardian-auth
 doc_type: modules
-source_commit: eae82a6
-updated: 2026-10-30
+source_commit: 5c6e501
+updated: 2026-11-01
 tags: [guardian/auth, doc/modules]
 ---
 
@@ -141,11 +141,13 @@ Fungsi internal backend, service domain, dan rute backend tanpa ekspos langsung 
 - `evaluatePasswordResetRequest` (`packages/core/src/auth/password-reset.ts:24-58`): Pengecekan aturan jeda token pending 1 jam dan cooldown 24 jam pasca ganti sandi.
 - `verifySessionBinding` (`packages/core/src/auth/session-security.ts:50-90`): Deteksi session hijacking via perbandingan User-Agent dan subnet IP klien.
 - `getTesterAccountSetting` & `putTesterAccountSetting` (`apps/api/src/admin/service.ts:147-210`): Tata kelola pengaturan akun penguji payment gateway.
-- `createSmtpMailer` (`apps/api/src/mail/smtp.ts:97-220`): Transporter email transaksional (`EmailPort`) untuk pengiriman OTP, verifikasi akun, dan reset sandi dengan DKIM signing dan header RFC 5322.
-- `resolveDkimConfig` (`apps/api/src/mail/smtp.ts:78-91`): Helper resolusi konfigurasi DKIM (domain, selector, RSA private key) dari environment dengan penanganan newline multiline string.
-- `generateAuthMessageId` (`apps/api/src/mail/smtp.ts:93-95`): Pembangkit format Message-ID kanonik RFC 5322 bertanda tangan tag auth (`<auth-${tag}-${timestamp}-${uuid}@satulabs.id>`).
-- `submitSupportRequest` (`apps/api/src/auth/service.ts:1932-1998`): Use case pengiriman formulir bantuan pelanggan dengan anti-IDOR (identitas diambil dari sesi server), penegakan rate limit 5x / 30m (`RateLimitConfig.supportRequest`), sanitasi HTML/header, transport email `EmailPort.sendSupportEmail`, dan pencatatan riwayat aktivitas `SUPPORT_REQUEST_SENT` secara *non-blocking*.
-- `sendSupportEmail` (`apps/api/src/mail/smtp.ts:249-318`): Implementasi `EmailPort` untuk pengiriman email bantuan ke `process.env.SUPPORT_EMAIL` (`support@satulabs.id`) dengan envelope domain resmi SatuLabs (`From: "<cleanEmail> via SatuLabs" <noreply@satulabs.id>`), `Reply-To: <userEmail>`, Message-ID RFC 5322 (`<support-${timestamp}-${cuid}@satulabs.id>`), dan DKIM signing.
+- `createSmtpMailer` (`apps/api/src/mail/smtp.ts:164-361`): Transporter email transaksional (`EmailPort`) untuk pengiriman OTP, verifikasi akun, reset sandi, dan bantuan pelanggan dengan Hostinger SMTP Port 465 SSL/TLS, penandatanganan DKIM, dan header RFC 5322.
+- `resolveDkimConfig` (`apps/api/src/mail/smtp.ts:145-158`): Helper resolusi konfigurasi DKIM (domain, selector, RSA private key) dari environment dengan penanganan newline multiline string.
+- `generateAuthMessageId` (`apps/api/src/mail/smtp.ts:160-162`): Pembangkit format Message-ID kanonik RFC 5322 bertanda tangan tag auth (`<auth-${tag}-${timestamp}-${uuid}@satulabs.id>`).
+- `smtpSecure` (`apps/api/src/mail/smtp.ts:34-39`): Helper resolusi TLS deterministik yang mengevaluasi `true` saat port bernilai 465 atau `SMTP_SECURE=true`.
+- `formatSupportSenderDisplayName` (`apps/api/src/mail/smtp.ts:57-77`): Helper sanitasi Display Name pengirim bantuan pelanggan untuk mengeliminasi penalti spam `FROM_NAME_HAS_EMAIL` (membuang `@`, tanda kutip, CRLF, dan angle brackets; fallback ke username prefix sebelum `@` atau label ramah `"Pelanggan SatuLabs"`).
+- `submitSupportRequest` (`apps/api/src/auth/service.ts:1932-1996`): Use case pengiriman formulir bantuan pelanggan dengan anti-IDOR (identitas diambil dari sesi server), penegakan rate limit 5x / 30m (`RateLimitConfig.supportRequest`), sanitasi HTML/header, transport email `EmailPort.sendSupportEmail`, dan pencatatan riwayat aktivitas `SUPPORT_REQUEST_SENT` secara *non-blocking*.
+- `sendSupportEmail` (`apps/api/src/mail/smtp.ts:290-355`): Implementasi `EmailPort` untuk pengiriman email bantuan ke `process.env.SUPPORT_EMAIL` (`support@satulabs.id`) dengan envelope domain resmi SatuLabs (`From: "${senderDisplayName}" <${envelopeAddress}>` via helper sanitasi `formatSupportSenderDisplayName` bebas karakter `@`), `Reply-To: <cleanUserEmail>`, Message-ID RFC 5322 (`<auth-support-${timestamp}-${uuid}@satulabs.id>`), dan DKIM signing.
 
 ---
 
@@ -156,7 +158,7 @@ Fungsi internal backend, service domain, dan rute backend tanpa ekspos langsung 
 3. **`packages/core/src/config`**: Konfigurasi terpusat batasan laju `RateLimitConfig` (`rate-limit.config.ts`) dan respon error/sukses `AuthResponses` (`responses.config.ts`).
 4. **`apps/web/lib/create-auth.ts`**: Pabrik konfigurasi NextAuth v5 untuk manajemen cookie JWT dan callback Google OAuth federasi.
 5. **`apps/web/middleware.ts`** (`apps/web/middleware.ts:24-56`): Edge middleware proteksi perimeter HTTP Basic Auth ketat untuk akses panel dan API admin (termasuk `/admin/showcase` dan `/admin/legal`).
-6. **`apps/api/src/mail/smtp.ts`** (`apps/api/src/mail/smtp.ts:1-319`): Adapter implementasi `EmailPort` nodemailer dengan DKIM signing terintegrasi, sanitasi layout preheader email tanpa `opacity: 0`, penegakan header RFC 5322, dan pengiriman email bantuan pelanggan `sendSupportEmail`.
+6. **`apps/api/src/mail/smtp.ts`** (`apps/api/src/mail/smtp.ts:1-361`): Adapter implementasi `EmailPort` nodemailer dengan konfigurasi Hostinger SMTP port 465 SSL/TLS, DKIM signing terintegrasi, sanitasi layout preheader email tanpa manipulasi font mini (`font-size: 1px`, `line-height: 1px`) maupun warna teks kontras rendah (`color: #0d0f14`), penegakan header RFC 5322, sanitasi Display Name bantuan (`FROM_NAME_HAS_EMAIL` fix), dan pengiriman email bantuan pelanggan `sendSupportEmail`.
 
 ---
 

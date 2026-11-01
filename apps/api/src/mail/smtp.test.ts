@@ -7,6 +7,8 @@ import {
   sanitizeHeaderToken,
   extractEnvelopeAddress,
   escapeHtml,
+  smtpSecure,
+  formatSupportSenderDisplayName,
 } from "./smtp.js";
 
 test("resolveDkimConfig: returns undefined when DKIM env vars are not set", () => {
@@ -45,7 +47,7 @@ test("resolveDkimConfig: returns valid DKIMOptions with normalized newlines when
   }
 });
 
-test("smtp: email layout does not contain opacity:0 spam trigger in preheader", () => {
+test("smtp: email layout does not contain spam triggers in preheader (opacity, tiny font, low contrast)", () => {
   const html = renderEmailLayout({
     title: "Test Title",
     preheader: "Kode verifikasi: 123456",
@@ -53,8 +55,93 @@ test("smtp: email layout does not contain opacity:0 spam trigger in preheader", 
   });
   assert.ok(!html.includes("opacity: 0"));
   assert.ok(!html.includes("opacity:0"));
-  assert.ok(html.includes("display: none"));
-  assert.ok(html.includes("font-size: 1px"));
+  assert.ok(!html.includes("font-size: 1px"));
+  assert.ok(!html.includes("line-height: 1px"));
+  assert.ok(!html.includes("color: #0d0f14"));
+  assert.ok(html.includes("display: none; max-height: 0px; overflow: hidden; mso-hide: all;"));
+});
+
+test("smtp: smtpSecure deterministically resolves TLS mode from env", () => {
+  const origSecure = process.env.SMTP_SECURE;
+  const origPort = process.env.SMTP_PORT;
+  try {
+    // Explicit SMTP_SECURE=true / 1
+    process.env.SMTP_SECURE = "true";
+    assert.equal(smtpSecure(), true);
+    process.env.SMTP_SECURE = "1";
+    assert.equal(smtpSecure(), true);
+
+    // Explicit SMTP_SECURE=false / 0
+    process.env.SMTP_SECURE = "false";
+    assert.equal(smtpSecure(), false);
+    process.env.SMTP_SECURE = "0";
+    assert.equal(smtpSecure(), false);
+
+    // Unset SMTP_SECURE, falls back to port inspection
+    delete process.env.SMTP_SECURE;
+
+    process.env.SMTP_PORT = "465";
+    assert.equal(smtpSecure(), true);
+
+    process.env.SMTP_PORT = "1025";
+    assert.equal(smtpSecure(), false);
+
+    process.env.SMTP_PORT = "587";
+    assert.equal(smtpSecure(), false);
+  } finally {
+    if (origSecure !== undefined) process.env.SMTP_SECURE = origSecure;
+    else delete process.env.SMTP_SECURE;
+    if (origPort !== undefined) process.env.SMTP_PORT = origPort;
+    else delete process.env.SMTP_PORT;
+  }
+});
+
+test("smtp: formatSupportSenderDisplayName sanitizes display name and eliminates @ from display name", () => {
+  // 1. User with valid display name
+  assert.equal(
+    formatSupportSenderDisplayName("Ahmad Dahlan", "ahmad@gmail.com"),
+    "Ahmad Dahlan via SatuLabs",
+  );
+
+  // 2. User without display name (undefined / null / empty / "-") falls back to email username prefix
+  assert.equal(
+    formatSupportSenderDisplayName(undefined, "budi.santoso@yahoo.com"),
+    "budi.santoso via SatuLabs",
+  );
+  assert.equal(
+    formatSupportSenderDisplayName(null, "kluenueu@ymail.com"),
+    "kluenueu via SatuLabs",
+  );
+  assert.equal(
+    formatSupportSenderDisplayName("-", "kluenueu@ymail.com"),
+    "kluenueu via SatuLabs",
+  );
+  assert.equal(
+    formatSupportSenderDisplayName("", "user123@gmail.com"),
+    "user123 via SatuLabs",
+  );
+
+  // 3. User entered email as display name: @ must be stripped
+  assert.equal(
+    formatSupportSenderDisplayName("user@domain.com", "user@domain.com"),
+    "userdomain.com via SatuLabs",
+  );
+
+  // 4. Header injection attempt: CRLF, quotes, and @ must be stripped
+  assert.equal(
+    formatSupportSenderDisplayName("Budi\r\nBCC: victim@target.com", "budi@gmail.com"),
+    "BudiBCC: victimtarget.com via SatuLabs",
+  );
+
+  // 5. Extreme fallback: empty / null inputs
+  assert.equal(
+    formatSupportSenderDisplayName(null, ""),
+    "Pelanggan SatuLabs",
+  );
+  assert.equal(
+    formatSupportSenderDisplayName("", undefined),
+    "Pelanggan SatuLabs",
+  );
 });
 
 test("smtp: sendOtp uses standardized Indonesian subject and RFC 5322 headers", async () => {
@@ -117,7 +204,8 @@ test("smtp: sendSupportEmail uses sanitized headers, standardized subject, and e
   assert.ok(sentOptions);
   assert.equal(sentOptions.to, "support@satulabs.id");
   assert.equal(sentOptions.replyTo, "customer@gmail.com");
-  assert.equal(sentOptions.from, '"customer@gmail.com via SatuLabs" <noreply@satulabs.id>');
+  assert.equal(sentOptions.from, '"Budi Santoso via SatuLabs" <noreply@satulabs.id>');
+  assert.ok(!sentOptions.from.includes("@gmail.com via SatuLabs"));
   assert.equal(sentOptions.subject, "[Bantuan: Pembayaran & Invoice] - customer@gmail.com");
   assert.ok(sentOptions.messageId.startsWith("<auth-support-"));
   assert.ok(sentOptions.messageId.endsWith("@satulabs.id>"));
@@ -134,6 +222,30 @@ test("smtp: sendSupportEmail uses sanitized headers, standardized subject, and e
   assert.ok(sentOptions.text.includes("[Bantuan: Pembayaran & Invoice] - customer@gmail.com"));
   assert.ok(sentOptions.text.includes("Email: customer@gmail.com"));
   assert.ok(sentOptions.text.includes("Invoice INV-12345678 sudah dibayar."));
+});
+
+test("smtp: sendSupportEmail falls back to email prefix when displayName is empty or hyphen", async () => {
+  let sentOptions: any = null;
+  const mockTransporter: any = {
+    async sendMail(opts: any) {
+      sentOptions = opts;
+      return { messageId: "mock-id" };
+    },
+  };
+
+  const mailer = createSmtpMailer(mockTransporter);
+  await mailer.sendSupportEmail!({
+    userId: "usr_67890",
+    userEmail: "kluenueu@ymail.com",
+    displayName: "-",
+    category: "generate",
+    message: "Keluhan render",
+  });
+
+  assert.ok(sentOptions);
+  assert.equal(sentOptions.from, '"kluenueu via SatuLabs" <noreply@satulabs.id>');
+  assert.ok(!sentOptions.from.includes("@ymail.com via SatuLabs"));
+  assert.equal(sentOptions.replyTo, "kluenueu@ymail.com");
 });
 
 test("smtp: sendSupportEmail handles all 5 categories with standardized subjects", async () => {

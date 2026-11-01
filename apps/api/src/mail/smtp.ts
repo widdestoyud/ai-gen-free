@@ -31,11 +31,49 @@ export function escapeHtml(raw: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function smtpSecure(): boolean {
+export function smtpSecure(): boolean {
   const raw = (process.env.SMTP_SECURE ?? "").toLowerCase();
   if (raw === "true" || raw === "1") return true;
   if (raw === "false" || raw === "0") return false;
   return Number(process.env.SMTP_PORT ?? 1025) === 465;
+}
+
+/**
+ * Memformat Display Name pengirim bantuan pelanggan yang bersih dari karakter '@'
+ * untuk mengeliminasi penalti spam FROM_NAME_HAS_EMAIL pada MTA penerima.
+ *
+ * Aturan Resolusi:
+ * 1. Jika displayName tersedia dan bukan tanda hubung ("-"):
+ *    - Bersihkan token header (CRLF, quotes, angle brackets, backslashes).
+ *    - Bersihkan karakter '@' bila ada.
+ *    - Format: "${sanitizedDisplayName} via SatuLabs".
+ * 2. Fallback: Jika displayName kosong / null / undefined / "-":
+ *    - Ambil prefix username dari email pengguna sebelum karakter '@'.
+ *    - Bersihkan token header.
+ *    - Format: "${usernamePrefix} via SatuLabs".
+ * 3. Fallback Ekstrem: Jika hasil prefix kosong:
+ *    - Format: "Pelanggan SatuLabs".
+ */
+export function formatSupportSenderDisplayName(
+  displayName?: string | null,
+  userEmail?: string,
+): string {
+  if (displayName && displayName.trim().length > 0 && displayName.trim() !== "-") {
+    const sanitized = sanitizeHeaderToken(displayName).replace(/@/g, "").trim();
+    if (sanitized.length > 0) {
+      return `${sanitized} via SatuLabs`;
+    }
+  }
+
+  if (userEmail && userEmail.trim().length > 0) {
+    const sanitizedEmail = sanitizeHeaderToken(userEmail);
+    const prefix = sanitizedEmail.split("@")[0]?.trim().replace(/@/g, "");
+    if (prefix && prefix.length > 0) {
+      return `${prefix} via SatuLabs`;
+    }
+  }
+
+  return "Pelanggan SatuLabs";
 }
 
 export function renderEmailLayout({
@@ -54,8 +92,8 @@ export function renderEmailLayout({
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${title}</title>
 </head>
-<body style="margin: 0; padding: 32px 16px; background-color: #0d0f14; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; color: #f1f5f9;">
-  <div style="display: none; max-height: 0px; overflow: hidden; font-size: 1px; line-height: 1px; color: #0d0f14; mso-hide: all;">
+<body style="margin: 0; padding: 32px 16px; background: #0d0f14; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; color: #f1f5f9;">
+  <div style="display: none; max-height: 0px; overflow: hidden; mso-hide: all;">
     ${preheader}
   </div>
   <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 520px; margin: 0 auto; background-color: #151821; border: 1px solid #23293a; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
@@ -128,10 +166,13 @@ export function createSmtpMailer(customTransporter?: nodemailer.Transporter): Em
   const pass = process.env.SMTP_PASS;
   const dkim = resolveDkimConfig();
   const transporter = customTransporter ?? nodemailer.createTransport({
-    host: process.env.SMTP_HOST ?? "127.0.0.1",
-    port: Number(process.env.SMTP_PORT ?? 1025),
+    host: process.env.SMTP_HOST ?? "smtp.hostinger.com",
+    port: Number(process.env.SMTP_PORT ?? 465),
     secure: smtpSecure(),
     auth: user && pass ? { user, pass } : undefined,
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
     ...(dkim ? { dkim } : {}),
   });
   const from = process.env.SMTP_FROM ?? '"SatuLabs" <noreply@satulabs.id>';
@@ -250,7 +291,8 @@ export function createSmtpMailer(customTransporter?: nodemailer.Transporter): Em
       const topicLabel = SUPPORT_CATEGORY_LABELS[params.category] ?? "Lainnya";
       const cleanUserEmail = sanitizeHeaderToken(params.userEmail);
       const envelopeAddress = extractEnvelopeAddress(from);
-      const supportFrom = `"${cleanUserEmail} via SatuLabs" <${envelopeAddress}>`;
+      const senderDisplayName = formatSupportSenderDisplayName(params.displayName, cleanUserEmail);
+      const supportFrom = `"${senderDisplayName}" <${envelopeAddress}>`;
       const subject = `[Bantuan: ${topicLabel}] - ${cleanUserEmail}`;
       const supportTo = process.env.SUPPORT_EMAIL?.trim() || "support@satulabs.id";
 

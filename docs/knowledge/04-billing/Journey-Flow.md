@@ -2,8 +2,8 @@
 feature: billing
 guardian: guardian-billing
 doc_type: journey
-source_commit: cb5f3d9
-updated: 2026-10-23
+source_commit: 5c6e501
+updated: 2026-11-01
 tags: [guardian/billing, doc/journey]
 ---
 
@@ -334,3 +334,42 @@ sequenceDiagram
 | 6 | Release Idempotency Check | `packages/wallet/src/ledger.ts:225-230` | Memeriksa apakah transaksi pengembalian dengan kunci `release:<jobId>` sudah pernah diproses sebelumnya. |
 | 7 | Release Atomic Transaction | `packages/wallet/src/ledger.ts:231-257` | Membuka transaksi ber-pessimistic lock, membatalkan entri hold menjadi `void`, dan mencatat mutasi `release` status `posted`. |
 | 8 | Final Wallet Refresh | `packages/wallet/src/ledger.ts:221` & `packages/wallet/src/ledger.ts:255` | Memanggil `refreshWalletCache(userId)` pasca transaksi agar saldo dompet mencerminkan kondisi riil pasca capture/release. |
+
+---
+
+## Journey 6: Pengaduan Kendala Tagihan & Saldo Pelanggan (Zero-Touch Financial Shield)
+
+Alur ketika pengguna mengalami kendala pembayaran atau perbedaan kalkulasi saldo dan mengirimkan tiket bantuan melalui formulir `/app/support` (`POST /customer/support`, kategori `billing` atau `invoice`). Transmisi email murni merupakan pesan satu arah ke helpdesk tanpa memicu mutasi langsung pada database ledger maupun dompet, sehingga integritas finansial tetap terlindungi (Zero-Touch Financial Shield).
+
+### Diagram Alur Interaksi (Journey 6)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor User as Pengguna Terautentikasi
+  participant Web as Next.js Web (/app/support)
+  participant API as Fastify Backend (POST /customer/support)
+  participant Mailer as SMTP Transporter (Hostinger SMTPS Port 465)
+  participant DB as PostgreSQL (Prisma)
+  actor Admin as Tim Helpdesk / Operator Finansial
+
+  User->>Web: Pilih kategori "billing" / "invoice" & kirim aduan
+  Web->>API: POST /customer/support { category: "billing", message: "..." }
+  Note over API: Identitas diambil mutlak dari session.userId (Anti-IDOR)<br/>Tabel Wallet & LedgerEntry 0 MUTASI
+  API->>Mailer: sendSupportEmail(...) via Hostinger SMTPS:465
+  Mailer-->>Admin: Email mendarat di support@satulabs.id (Display Name bersih, Reply-To utuh)
+  API->>DB: Catat UserActivityLog (SUPPORT_REQUEST_SENT) non-blocking
+  API-->>Web: 200 OK { ok: true, transaction_id }
+  Note over Admin: Penyesuaian koin hanya dapat dieksekusi secara manual<br/>oleh admin via POST /admin/topup/poin/:userId
+```
+
+### Rantai Langkah Telusur (Journey 6)
+
+| Langkah | Komponen Aktor | File & Baris Bukti | Deskripsi Operasi & State Change |
+|---|---|---|---|
+| 1 | Support Form Submit | `apps/web/views/app/support/support-view.tsx:1-178` | Pengguna memilih kategori `billing` atau `invoice` dan memasukkan detail aduan transaksi. |
+| 2 | Fastify Support Handler | `apps/api/src/routes/auth.ts:642-706` | Backend menerima payload via JSON body, mengekstrak user ID dari sesi server, dan memvalidasi rate limit. |
+| 3 | Zero-Touch Financial Isolation | `apps/api/src/auth/service.ts:1932-1996` | Tidak ada pemanggilan fungsi mutasi ledger atau perubahan status transaksi invoice. Tabel `Wallet` dan `LedgerEntry` tetap steril. |
+| 4 | Mailer Transmission | `apps/api/src/mail/smtp.ts:168-177, 290-355` | Surat bantuan terkirim ke `support@satulabs.id` melalui transporter Hostinger SSL Port 465 dengan sanitasi Display Name bebas `@`. |
+| 5 | Non-Blocking Audit | `apps/api/src/auth/service.ts:1984-1992` | Log aktivitas `SUPPORT_REQUEST_SENT` dicatat secara asinkron tanpa memblokir respon HTTP pengguna. |
+| 6 | Manual Admin Topup (Optional) | `apps/api/src/routes/admin.ts:408-425` & `apps/api/src/admin/service.ts:666-704` | Jika aduan valid, operator admin menyesuaikan saldo secara manual melalui `/admin/topup/poin/:userId` dengan kunci idempotensi dan log audit. |

@@ -2,8 +2,8 @@
 feature: home
 guardian: guardian-home
 doc_type: boundaries
-source_commit: eae82a6
-updated: 2026-10-30
+source_commit: 5c6e501
+updated: 2026-11-01
 tags: [guardian/home, doc/boundaries]
 ---
 
@@ -95,6 +95,8 @@ Keputusan arsitektur dan invariant yang wajib dipertahankan:
 6. **Non-Blocking Observabilitas & Resilience**:
    - Logger aktivitas pengguna dirancang fire-and-forget dengan penanganan error internal (`apps/api/src/activity/service.ts:45-48`).
    - Telemetry watcher menggunakan mekanisme debounced sync untuk mencegah starvation I/O pada server log (`apps/telemetry/src/log-sync.ts:363-375`).
+7. **Penyelarasan Standar Deliverabilitas Email Lintas Modul (Zero Spam Traps & Hostinger SMTPS Port 465)**:
+   - Transmisi email transaksional sistem yang dipicu dari interaksi beranda terikat pada standar anti-spam: eliminasi manipulasi font mini dan kontras rendah pada layout preheader (`apps/api/src/mail/smtp.ts:96-98`), sanitasi Display Name bebas karakter `@` via `formatSupportSenderDisplayName` (`apps/api/src/mail/smtp.ts:57-77`), dan koneksi Hostinger SMTP Port 465 SSL/TLS dengan batas timeout deterministik (`apps/api/src/mail/smtp.ts:34-39, 168-177`). Hal ini menjamin email OTP modal auth beranda mendarat langsung di Primary Inbox.
 
 ---
 

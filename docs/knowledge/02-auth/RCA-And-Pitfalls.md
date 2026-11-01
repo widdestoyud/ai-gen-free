@@ -2,8 +2,8 @@
 feature: auth
 guardian: guardian-auth
 doc_type: rca
-source_commit: eae82a6
-updated: 2026-10-30
+source_commit: 5c6e501
+updated: 2026-11-01
 tags: [guardian/auth, doc/rca]
 ---
 
@@ -40,20 +40,22 @@ Dokumen ini mencatat daftar potensi kesalahan teknis (*known pitfalls*), riwayat
    - *Penyebab*: Kebijakan keamanan melarang pengambilalihan akun email terverifikasi oleh penyedia OAuth pihak ketiga tanpa otentikasi kredensial asal (`apps/api/src/auth/service.ts:974-981`).
    - *Pencegahan*: Tangkap query parameter redirect error Google OAuth pada URL (`apps/web/lib/create-auth.ts:219-223`) dan tampilkan petunjuk pada formulir login agar pengguna masuk menggunakan kata sandi terdaftar.
 
-6. **Email Transaksional Masuk Folder Spam atau Ditolak Provider (Spam Trap Preheader & Ketiadaan DKIM/PTR)**:
+6. **Email Transaksional Masuk Folder Spam atau Ditolak Provider (Spam Trap Preheader, Display Name Has Email, & Ketiadaan DKIM/PTR)**:
    - *Gejala*: Pengguna tidak menerima kode OTP, email verifikasi aktivasi akun, atau tautan reset kata sandi di Inbox utama (masuk folder SPAM / Junk atau ditolak keras oleh filter Gmail / Yahoo / Microsoft).
-   - *Penyebab*: Tiga faktor utama: (1) Preheader email menggunakan CSS tersembunyi `opacity: 0` yang diklasifikasikan sebagai trik manipulasi konten oleh filter Bayes SpamAssassin; (2) Transporter SMTP tidak memiliki tanda tangan kriptografis DKIM dan reverse DNS PTR IP server pengirim tidak cocok dengan hostname HELO/EHLO (kegagalan FCrDNS); (3) Header email tidak menyertakan `Message-ID` kanonik beralamat domain resmi `@satulabs.id` atau ketiadaan header `Reply-To`.
+   - *Penyebab*: Tiga faktor utama: (1) Preheader email menggunakan manipulasi CSS tersembunyi `font-size: 1px`, `line-height: 1px`, atau warna teks identik background `color: #0d0f14` yang memicu penalti SpamAssassin `HTML_FONT_LOW_CONTRAST` dan `HTML_FONT_TINY`, atau atribut `opacity: 0`; (2) Header `From` mencantumkan karakter `@` mentah pada Display Name (misal `"customer@gmail.com via SatuLabs"`) yang memicu penalti `FROM_NAME_HAS_EMAIL`; (3) Transporter SMTP tidak terhubung ke relay dengan FCrDNS/PTR valid (`RDNS_NONE`) dan tidak memiliki DKIM alignment.
    - *Pencegahan*:
-     - Larangan keras menggunakan CSS `opacity: 0` pada preheader layout email; gunakan aturan CSS klien email standar (`display: none; max-height: 0px; overflow: hidden; font-size: 1px; line-height: 1px; color: #0d0f14; mso-hide: all;`) (`apps/api/src/mail/smtp.ts:29-31`).
-     - Wajib mengaktifkan penandatanganan DKIM 2048-bit via `resolveDkimConfig` (`apps/api/src/mail/smtp.ts:78-91`) dan mempublikasikan DNS TXT record pada selector `mail._domainkey.satulabs.id` (`docs/ops/DNS-CONFIGURATION-GUIDE.md:52-84`).
-     - Wajib mendaftarkan reverse DNS PTR IP server transmisi ke hostname valid (`smtp.sumopod.com`) serta memperbarui SPF TXT record (`docs/ops/DNS-CONFIGURATION-GUIDE.md:20-50`).
-     - Sematkan selalu header RFC 5322 kanonik: `replyTo: support@satulabs.id` dan `messageId: <auth-${tag}-${Date.now()}-${uuid}@satulabs.id>` pada seluruh pengiriman email autentikasi (`apps/api/src/mail/smtp.ts:93-95, 137-138, 176-177, 212-213`).
+     - Bersihkan preheader layout dari manipulasi font mini dan warna kontras rendah; gunakan kontainer standar: `<div style="display: none; max-height: 0px; overflow: hidden; mso-hide: all;">` (`apps/api/src/mail/smtp.ts:96-98`).
+     - Format Display Name bantuan menggunakan `formatSupportSenderDisplayName` (`apps/api/src/mail/smtp.ts:57-77`) sehingga bebas 100% dari karakter `@` (`"${sanitizedDisplayName} via SatuLabs"` atau prefix username `"${usernamePrefix} via SatuLabs"`), menjaga `Reply-To` terisi email asli pengguna (`apps/api/src/mail/smtp.ts:294-296, 349`).
+     - Gunakan relay resmi Hostinger port 465 SSL/TLS (`smtp.hostinger.com:465`) dengan deteksi deterministik `smtpSecure()` dan timeout guard (`apps/api/src/mail/smtp.ts:34-39, 168-177`).
+     - Wajib mengaktifkan penandatanganan DKIM 2048-bit via `resolveDkimConfig` (`apps/api/src/mail/smtp.ts:145-158`) dan mempublikasikan DNS TXT record pada selector `mail._domainkey.satulabs.id` (`docs/ops/DNS-CONFIGURATION-GUIDE.md:52-84`).
+     - Wajib mendaftarkan reverse DNS PTR IP server transmisi ke hostname valid serta memperbarui SPF TXT record (`docs/ops/DNS-CONFIGURATION-GUIDE.md:20-50`).
+     - Sematkan selalu header RFC 5322 kanonik: `replyTo: support@satulabs.id` dan `messageId: <auth-${tag}-${Date.now()}-${uuid}@satulabs.id>` pada seluruh pengiriman email autentikasi (`apps/api/src/mail/smtp.ts:160-162, 178-180, 208-209, 246-247, 282-283`).
      - Verifikasi keselarasan DNS secara berkala menggunakan skrip diagnostik `scripts/verify-email-dns.mts` (`scripts/verify-email-dns.mts:1-229`).
 
 7. **Kegagalan DMARC Alignment & Header Spoofing pada Tiket Bantuan (`POST /customer/support`)**:
-   - *Gejala*: Email pengaduan pelanggan yang dikirim dari `/app/support` ke `support@satulabs.id` ditolak keras oleh server penerima (*bounce*) atau masuk karantina akibat gagal verifikasi DMARC (`p=reject`).
-   - *Penyebab*: Kesalahan arsitektur pengiriman email jika header `From` diisi langsung dengan email pelanggan (`From: <user@gmail.com>`). Server penerima mengevaluasi SPF dan DKIM terhadap domain pengirim transmisi (`satulabs.id` / `smtp.sumopod.com`), yang tidak selaras (*unaligned*) dengan domain `gmail.com` pada header `From`, sehingga memicu penolakan spoofing.
-   - *Pencegahan*: Header `From` wajib selalu mempertahankan alamat envelope domain resmi SatuLabs: `"<cleanEmail> via SatuLabs" <noreply@satulabs.id>` (diekstrak dari `SMTP_FROM`), sedangkan alamat email asli pelanggan diletakkan pada header `Reply-To: <cleanEmail>`. Dengan demikian, server penerima memverifikasi SPF dan DKIM terhadap domain resmi `satulabs.id` (100% lulus dan selaras), sementara staf operasional yang membalas email di `support@satulabs.id` otomatis terarah langsung ke email pelanggan (`apps/api/src/mail/smtp.ts:249-318`). Seluruh karakter kontrol dan CRLF pada nama/email disanitasi ketat via `sanitizeHeaderToken` dan konten di-*escape* penuh untuk mencegah injeksi HTML (`apps/api/src/mail/smtp.ts:13-32, 107-136`).
+   - *Gejala*: Email pengaduan pelanggan yang dikirim dari `/app/support` ke `support@satulabs.id` ditolak keras oleh server penerima (*bounce*) atau masuk karantina akibat gagal verifikasi DMARC (`p=reject`), atau diberi bendera penipuan pengirim (`FROM_NAME_HAS_EMAIL`).
+   - *Penyebab*: Header `From` menyertakan alamat email pelanggan pihak ketiga atau mencantumkan karakter `@` di Display Name (misal `From: "customer@gmail.com via SatuLabs" <noreply@satulabs.id>`).
+   - *Pencegahan*: Header `From` wajib selalu mempertahankan alamat envelope domain resmi SatuLabs dengan Display Name tersanitasi via `formatSupportSenderDisplayName`: `"${senderDisplayName}" <${envelopeAddress}>` (misal `"Budi Santoso via SatuLabs" <noreply@satulabs.id>` atau `"budi.santoso via SatuLabs" <noreply@satulabs.id>`) yang 100% steril dari karakter `@` (`apps/api/src/mail/smtp.ts:57-77, 294-296`). Alamat email asli pelanggan diletakkan pada header `Reply-To: <cleanUserEmail>` (`apps/api/src/mail/smtp.ts:349`). Dengan demikian, server penerima memverifikasi SPF dan DKIM terhadap domain resmi `satulabs.id` (100% lulus dan selaras), MTA penerima bebas dari peringatan spoofing, sementara staf operasional yang membalas email di `support@satulabs.id` otomatis terarah langsung ke email pelanggan. Seluruh karakter kontrol dan CRLF pada nama/email disanitasi ketat via `sanitizeHeaderToken` dan konten di-*escape* penuh untuk mencegah injeksi HTML (`apps/api/src/mail/smtp.ts:13-15, 25-32`).
 
 ---
 

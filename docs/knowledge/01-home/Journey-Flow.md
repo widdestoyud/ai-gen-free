@@ -2,8 +2,8 @@
 feature: home
 guardian: guardian-home
 doc_type: journey
-source_commit: eae82a6
-updated: 2026-10-30
+source_commit: 5c6e501
+updated: 2026-11-01
 tags: [guardian/home, doc/journey]
 ---
 
@@ -43,7 +43,7 @@ sequenceDiagram
   Hook->>AuthGuard: login.openLogin() (via useLogin)
   Hook-->>Modal: Set opened = true (declarative Mantine modal)
   Modal-->>User: Modal Masuk / Registrasi tampil di atas layar
-  Note over User,AuthGuard: Serah terima penuh ke guardian-auth untuk submit kredensial & OTP
+  Note over User,AuthGuard: Serah terima penuh ke guardian-auth untuk submit kredensial & OTP. Email OTP mendarat langsung di Inbox utama akun @gmail.com dan @yahoo.com tanpa penalti SpamAssassin.
 ```
 
 ### Tabel Rantai Telusur Langkah (Journey 1)

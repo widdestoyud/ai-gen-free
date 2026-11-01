@@ -2,8 +2,8 @@
 feature: auth
 guardian: guardian-auth
 doc_type: boundaries
-source_commit: eae82a6
-updated: 2026-10-30
+source_commit: 5c6e501
+updated: 2026-11-01
 tags: [guardian/auth, doc/boundaries]
 ---
 
@@ -55,13 +55,13 @@ Hal-hal yang secara sah menjadi wewenang dan kapabilitas domain Autentikasi & Pe
 12. **Perlindungan Perimeter Akses Panel Admin Baru**:
     - Menegakkan proteksi HTTP Basic Auth pada edge middleware (`apps/web/middleware.ts:24-56`) dan validasi sesi admin `requireAdmin` (`apps/api/src/routes/admin.ts:112-164`) untuk rute administratif baru `/admin/showcase` dan `/admin/legal`.
 13. **Deliverabilitas Email Transaksional & DKIM Signing (RFC 5322)**:
-    - Mengonfigurasi transporter SMTP dengan penandatanganan kriptografis DKIM opsional via `resolveDkimConfig` (`apps/api/src/mail/smtp.ts:78-91`). Jika kredensial `DKIM_DOMAIN_NAME` dan `DKIM_PRIVATE_KEY` disetel, transporter menandatangani email menggunakan selector kanonik (`DKIM_KEY_SELECTOR` default `mail`).
-    - Menyertakan header RFC 5322 wajib pada seluruh email autentikasi (OTP masuk, verifikasi aktivasi akun, dan reset sandi), meliputi `replyTo: support@satulabs.id` dan Message-ID unik kanonik `<auth-${tag}-${Date.now()}-${uuid}@satulabs.id>` (`apps/api/src/mail/smtp.ts:93-95, 108-109, 137-138, 176-177, 212-213`).
-    - Menyediakan MIME multipart/alternative lengkap dengan alternatif teks polos (`text`) mendampingi template `html` pada setiap pengiriman email transaksional (`apps/api/src/mail/smtp.ts:140-141, 179-180, 215-216`).
+    - Mengonfigurasi transporter SMTP dengan koneksi Hostinger SMTP Port 465 SSL/TLS (`smtp.hostinger.com:465`) via helper deterministik `smtpSecure()` (`apps/api/src/mail/smtp.ts:34-39, 168-177`) dengan batas timeout koneksi (`connectionTimeout: 10000`, `greetingTimeout: 10000`, `socketTimeout: 15000`) dan penandatanganan kriptografis DKIM opsional via `resolveDkimConfig` (`apps/api/src/mail/smtp.ts:145-158`). Jika kredensial `DKIM_DOMAIN_NAME` dan `DKIM_PRIVATE_KEY` disetel, transporter menandatangani email menggunakan selector kanonik (`DKIM_KEY_SELECTOR` default `mail`).
+    - Menyertakan header RFC 5322 wajib pada seluruh email autentikasi (OTP masuk, verifikasi aktivasi akun, dan reset sandi), meliputi `replyTo: support@satulabs.id` dan Message-ID unik kanonik `<auth-${tag}-${Date.now()}-${uuid}@satulabs.id>` (`apps/api/src/mail/smtp.ts:160-162, 178-180, 208-209, 246-247, 282-283`).
+    - Menyediakan MIME multipart/alternative lengkap dengan alternatif teks polos (`text`) mendampingi template `html` pada setiap pengiriman email transaksional (`apps/api/src/mail/smtp.ts:210-211, 249-250, 285-286`).
 14. **Layanan Pengaduan & Bantuan Pelanggan Terautentikasi (`/app/support` & `POST /customer/support`)**:
     - Memproses formulir bantuan pelanggan terautentikasi dengan proteksi mutlak anti-IDOR (`session.user.id`, `session.user.email`) (`apps/api/src/routes/auth.ts:648-691`, `apps/api/src/auth/service.ts:1928-1950`).
     - Menerima 5 pilihan kategori enum (`invoice`, `billing`, `generate`, `account`, `other`) dan batasan panjang pesan antara 10 hingga 2.000 karakter (`packages/core/src/ports/email.ts:1-26`, `apps/web/hooks/use-support.ts:39-65`).
-    - Mengirimkan email bantuan ke `process.env.SUPPORT_EMAIL` (`support@satulabs.id`) via `EmailPort.sendSupportEmail` dengan format subjek terstandarisasi `[Bantuan: <Kategori>] - <email>`, header `From: "<cleanEmail> via SatuLabs" <noreply@satulabs.id>`, dan `Reply-To: <email>` (`apps/api/src/mail/smtp.ts:249-317`).
+    - Mengirimkan email bantuan ke `process.env.SUPPORT_EMAIL` (`support@satulabs.id`) via `EmailPort.sendSupportEmail` dengan format subjek terstandarisasi `[Bantuan: <Kategori>] - <email>`, header `From: "${senderDisplayName}" <${envelopeAddress}>` via helper sanitasi `formatSupportSenderDisplayName` yang 100% steril dari karakter `@` (`FROM_NAME_HAS_EMAIL` fix), dan `Reply-To: <email>` (`apps/api/src/mail/smtp.ts:57-77, 290-355`).
     - Menerapkan batasan laju atomik via Redis key `ratelimit:support:user:${userId}` maksimal 5x per 30 menit (`packages/core/src/config/rate-limit.config.ts:112-130`, `apps/api/src/auth/service.ts:1952-1960`).
     - Mencatat jejak audit `SUPPORT_REQUEST_SENT` secara *non-blocking* ke `UserActivityLog` (`apps/api/src/auth/service.ts:1984-1992`).
 
@@ -86,7 +86,7 @@ Batasan ketat (*hard boundaries*) yang dilarang dilanggar oleh domain Autentikas
 7. **Dilarang Melakukan Bypass Basic Auth pada Akses Administrator**:
    - Setiap rute `/admin` dan `/api/admin` wajib memverifikasi header HTTP Basic Auth pada layer edge middleware sebelum diizinkan menyentuh Next.js page atau backend Fastify (`apps/web/middleware.ts:24-56`).
 8. **Dilarang Menggunakan Trik CSS Spam Trap pada Preheader Email**:
-   - Template email dilarang menggunakan atribut persembunyian `opacity: 0` yang memicu penalti skor spam filter (SpamAssassin / filter Bayes); preheader wajib disembunyikan menggunakan CSS standar klien email modern (`display: none; max-height: 0px; overflow: hidden; font-size: 1px; line-height: 1px; color: #0d0f14; mso-hide: all;`) (`apps/api/src/mail/smtp.ts:29-31`).
+   - Template email dilarang menggunakan atribut persembunyian `opacity: 0`, teks ukuran mini `font-size: 1px; line-height: 1px;`, maupun manipulasi warna teks kontras rendah `color: #0d0f14` yang identik dengan warna latar belakang yang memicu penalti skor spam filter (SpamAssassin `HTML_FONT_LOW_CONTRAST`, `HTML_FONT_TINY`); preheader wajib disembunyikan menggunakan kontainer CSS klien email modern yang bersih (`display: none; max-height: 0px; overflow: hidden; mso-hide: all;`) (`apps/api/src/mail/smtp.ts:96-98`).
 9. **Dilarang Membaca Parameter Identitas dari Body Klien atau Menerima Payload via Query String (ADR 0014, ADR 0016)**:
    - Endpoint `POST /customer/support` dilarang mempercayai klaim `userId`, `email`, atau `displayName` dari JSON body klien; seluruh identitas wajib diekstrak dari sesi server `sid`. Pengiriman payload aksi via query string dengan body kosong dilarang dan wajib ditolak dengan HTTP 400 `E002` (`apps/api/src/routes/auth.ts:659-678`).
 10. **Dilarang Mengurangi Kuota Rate Limit pada Permintaan yang Gagal Validasi Input**:
@@ -108,9 +108,9 @@ Keputusan arsitektur dan invariant domain yang wajib dipertahankan:
    - Device identifier (`deviceId`) dihitung dari kombinasi User-Agent dan IP klien (`apps/api/src/auth/service.ts:512-516`). Perubahan device identifier wajib memicu verifikasi OTP email demi keamanan akun (`apps/api/src/auth/service.ts:526-548`).
 5. **Perimeter Basic Auth Tahan Timing Side-Channel**:
    - Pengecekan username dan password Basic Auth pada edge middleware menggunakan pembanding konstan-waktu XOR accumulator (`safeCompare`) untuk mencegah serangan timing side-channel (`apps/web/middleware.ts:9-19`).
-6. **Kepatuhan Deliverabilitas & FCrDNS/DKIM Alignment**:
-   - Transmisi email autentikasi wajib mematuhi standar FCrDNS (Forward-Confirmed reverse DNS), keselarasan SPF (`v=spf1 ip4:... ~all`), dan DKIM alignment dengan domain pengirim `@satulabs.id` (`docs/ops/DNS-CONFIGURATION-GUIDE.md:1-118`).
-   - Penanganan konfigurasi DKIM transporter dirancang fail-safe dan graceful: ketiadaan kunci privat DKIM di lingkungan lokal/pengujian tidak boleh memicu runtime exception atau melempar kode error `A005` (`EMAIL_UNAVAILABLE`) (`apps/api/src/mail/smtp.ts:78-91, 100-107`).
+6. **Kepatuhan Deliverabilitas, Anti-Spam Heuristics, & FCrDNS/DKIM Alignment**:
+   - Transmisi email autentikasi wajib mematuhi standar FCrDNS (Forward-Confirmed reverse DNS) via relay resmi Hostinger port 465 SSL/TLS (`smtp.hostinger.com:465`), keselarasan SPF (`v=spf1 ip4:... ~all`), peniadaan penalti SpamAssassin (`HTML_FONT_LOW_CONTRAST`, `HTML_FONT_TINY`, `FROM_NAME_HAS_EMAIL`), dan DKIM alignment dengan domain pengirim `@satulabs.id` (`apps/api/src/mail/smtp.ts:34-39, 57-77, 96-98, 168-177`, `docs/ops/DNS-CONFIGURATION-GUIDE.md:1-118`).
+   - Penanganan konfigurasi DKIM transporter dirancang fail-safe dan graceful: ketiadaan kunci privat DKIM di lingkungan lokal/pengujian tidak boleh memicu runtime exception atau melempar kode error `A005` (`EMAIL_UNAVAILABLE`) (`apps/api/src/mail/smtp.ts:145-158, 168-177`).
 
 ---
 

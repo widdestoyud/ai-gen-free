@@ -2,8 +2,8 @@
 feature: billing
 guardian: guardian-billing
 doc_type: boundaries
-source_commit: eae82a6
-updated: 2026-10-30
+source_commit: 5c6e501
+updated: 2026-11-01
 tags: [guardian/billing, doc/boundaries]
 ---
 
@@ -81,7 +81,7 @@ Batasan tegas (*strict boundaries*) yang dilarang keras dilakukan oleh domain Bi
 8. **Dilarang Melakukan Client-Side Pagination atau Slicing pada Tabel Data**:
    - Frontend dilarang mengambil seluruh data transaksi/tagihan lalu memotong array via `.slice()`. Seluruh paginasi, pengurutan, dan penyaringan wajib diselesaikan di layer database PostgreSQL (ADR 0018: `docs/adr/0018-server-side-pagination-sorting-filtering.md:1-50`).
 9. **Dilarang Memutasi Saldo atau Mengubah Status Transaksi Otomatis dari Saluran Pengaduan Pelanggan (Zero-Touch Financial Shield)**:
-   - Pengaduan pelanggan via `/app/support` (`POST /customer/support`) murni merupakan kanal komunikasi satu arah melalui email. Sistem dilarang secara otomatis mengembalikan dana (*auto-refund*), melepas hold saldo (*auto-release*), atau mengubah status invoice tanpa melalui proses kurasi dan persetujuan manual administrator di `/admin/invoices` atau `/admin/topup/poin/:userId` (`docs/architecture/TASK-20261030-CUSTOMER-SUPPORT.arch.md:32-35`).
+   - Pengaduan pelanggan via `/app/support` (`POST /customer/support`) murni merupakan kanal komunikasi satu arah melalui email. Sistem dilarang secara otomatis mengembalikan dana (*auto-refund*), melepas hold saldo (*auto-release*), atau mengubah status invoice tanpa melalui proses kurasi dan persetujuan manual administrator di `/admin/invoices` atau `/admin/topup/poin/:userId` (`docs/architecture/TASK-20261030-CUSTOMER-SUPPORT.arch.md:32-35`, `apps/api/src/auth/service.ts:1932-1996`, `apps/api/src/routes/auth.ts:680-692`).
 
 ---
 
