@@ -129,25 +129,26 @@ export function SnapPaymentModal({
         },
       }).then((result) => {
         if (result) {
-          if (result.paymentUrl && !result.tokenId) {
-            // Xendit or redirect payment gateway: render modal payment selector
+          const isMidtrans = result.frontendConfig?.driver === "midtrans";
+          if (result.paymentUrl && !isMidtrans) {
+            // DOKU, Xendit, or redirect payment gateway: render modal payment selector
             setPaymentUrl(result.paymentUrl);
             setEmbedStatus("active");
-
-            // Start polling payment status in background
-            stopPolling();
-            pollingRef.current = setInterval(async () => {
-              const status = await checkPaymentStatus(invoiceId);
-              if (status && status.status === "paid") {
-                stopPolling();
-                setEmbedStatus("done");
-                onSuccess?.(status);
-              }
-            }, 3000);
           } else {
             // Midtrans Snap embed container
             setEmbedStatus("active");
           }
+
+          // Start polling payment status in background (for both redirect gateways and Midtrans Snap)
+          stopPolling();
+          pollingRef.current = setInterval(async () => {
+            const status = await checkPaymentStatus(invoiceId);
+            if (status && status.status === "paid") {
+              stopPolling();
+              setEmbedStatus("done");
+              onSuccess?.(status);
+            }
+          }, 3000);
         } else {
           setEmbedStatus("error");
         }

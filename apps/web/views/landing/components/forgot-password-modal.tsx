@@ -1,6 +1,6 @@
 "use client";
 
-import { Anchor, Button, Group, Modal, Paper, Stack, Text, TextInput } from "@mantine/core";
+import { Anchor, Button, Group, Modal, Paper, Stack, Text, TextInput, ThemeIcon } from "@mantine/core";
 import { FormEvent, useEffect, useState } from "react";
 import { ErrorAlert } from "@/components/error-alert";
 import { useI18n } from "@/lib/i18n";
@@ -71,26 +71,13 @@ export function ForgotPasswordModal({
     >
       {success ? (
         <Stack gap="md">
-          <Paper p="md" withBorder radius="md" bg="rgba(16, 185, 129, 0.08)" style={{ borderColor: "rgba(16, 185, 129, 0.25)" }}>
+          <Paper p="md" withBorder radius="md" bg="rgba(16, 185, 129, 0.08)">
             <Group gap="xs" align="flex-start" wrap="nowrap">
-              <div
-                style={{
-                  width: 24,
-                  height: 24,
-                  borderRadius: "50%",
-                  background: "#10b981",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  color: "#fff",
-                  flexShrink: 0,
-                  marginTop: 2,
-                }}
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+              <ThemeIcon color="teal" radius="xl" size="sm" mt={2}>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <polyline points="20 6 9 17 4 12" />
                 </svg>
-              </div>
+              </ThemeIcon>
               <div>
                 <Text size="sm" fw={600} c="green.4" mb={4}>
                   {t("forgot_password.success_title")}
@@ -131,6 +118,10 @@ export function ForgotPasswordModal({
               type="email"
               placeholder={t("forgot_password.email_placeholder")}
               required
+              autoComplete="email"
+              maxLength={254}
+              spellCheck={false}
+              aria-invalid={Boolean(error || errorCode)}
               value={email}
               onChange={(ev) => onEmailChange(ev.currentTarget.value)}
               disabled={pending}
@@ -162,7 +153,6 @@ export function ForgotPasswordModal({
                       onBackToLogin();
                     }
                   }}
-                  style={{ cursor: pending ? "not-allowed" : "pointer" }}
                 >
                   {t("forgot_password.back_to_login_arrow")}
                 </Anchor>

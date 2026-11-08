@@ -3,6 +3,7 @@ import { test } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AppIcon } from "../components/app-icon/app-icon";
+import { OnlinePaymentLogo } from "../components/app-icon/brand-icons";
 import { ICON_REGISTRY } from "../components/app-icon/registry";
 import type { IconName } from "../components/app-icon/types";
 
@@ -149,4 +150,17 @@ test("AppIcon gracefully returns null for unknown icon name", () => {
   // @ts-expect-error intentionally testing invalid icon name
   const html = renderToStaticMarkup(React.createElement(AppIcon, { name: "non-existent-icon" }));
   assert.equal(html, "", "Must return empty string for unknown icon name");
+});
+
+test("OnlinePaymentLogo always renders generic 'Online' label without exposing provider names", () => {
+  const gateways = ["dana", "xendit", "doku", "midtrans", "online", undefined];
+  for (const gw of gateways) {
+    const html = renderToStaticMarkup(React.createElement(OnlinePaymentLogo, { active: true, gateway: gw }));
+    assert.ok(html.includes("Online"), `Gateway "${gw}" must render "Online"`);
+    assert.ok(!html.includes("DANA"), `Gateway "${gw}" must NOT expose "DANA"`);
+    assert.ok(!html.includes("Xendit"), `Gateway "${gw}" must NOT expose "Xendit"`);
+    assert.ok(!html.includes("DOKU"), `Gateway "${gw}" must NOT expose "DOKU"`);
+    assert.ok(!html.includes("Midtrans"), `Gateway "${gw}" must NOT expose "Midtrans"`);
+    assert.ok(html.includes("<svg"), `Gateway "${gw}" must render SVG payment icon`);
+  }
 });

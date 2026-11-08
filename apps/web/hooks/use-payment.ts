@@ -4,28 +4,25 @@ import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { requestJson } from "@/lib/api";
 
+export type SnapUiMode = "auto" | "deeplink" | "qr";
+
+export interface SnapCallbackOptions {
+  uiMode?: SnapUiMode;
+  onSuccess?: (result: unknown) => void;
+  onPending?: (result: unknown) => void;
+  onError?: (result: unknown) => void;
+  onClose?: () => void;
+}
+
+export interface SnapEmbedOptions extends SnapCallbackOptions {
+  embedId: string;
+}
+
 declare global {
   interface Window {
     snap?: {
-      pay: (
-        token: string,
-        callbacks?: {
-          onSuccess?: (result: unknown) => void;
-          onPending?: (result: unknown) => void;
-          onError?: (result: unknown) => void;
-          onClose?: () => void;
-        },
-      ) => void;
-      embed: (
-        token: string,
-        options: {
-          embedId: string;
-          onSuccess?: (result: unknown) => void;
-          onPending?: (result: unknown) => void;
-          onError?: (result: unknown) => void;
-          onClose?: () => void;
-        },
-      ) => void;
+      pay: (token: string, callbacks?: SnapCallbackOptions) => void;
+      embed: (token: string, options: SnapEmbedOptions) => void;
     };
   }
 }
@@ -79,19 +76,32 @@ export type PaymentStatus = {
 /**
  * Dynamically loads the Midtrans Snap JS library if not already present.
  */
-function ensureSnapScriptLoaded(clientKey?: string, snapUrl?: string): Promise<boolean> {
+function ensureSnapScriptLoaded(clientKey?: string, snapUrl?: string, isProduction?: boolean): Promise<boolean> {
   if (typeof window === "undefined") return Promise.resolve(false);
-  if (window.snap) return Promise.resolve(true);
 
-  const url = snapUrl || "https://app.sandbox.midtrans.com/snap/snap.js";
+  const defaultUrl = isProduction
+    ? "https://app.midtrans.com/snap/snap.js"
+    : "https://app.sandbox.midtrans.com/snap/snap.js";
+  const url = snapUrl || defaultUrl;
+
   const existing = document.querySelector<HTMLScriptElement>(`script[src*="snap.js"]`);
   if (existing) {
-    if (window.snap) return Promise.resolve(true);
-    return new Promise((resolve) => {
-      existing.addEventListener("load", () => resolve(true), { once: true });
-      existing.addEventListener("error", () => resolve(false), { once: true });
-      setTimeout(() => resolve(Boolean(window.snap)), 3000);
-    });
+    const existingSrc = existing.getAttribute("src") || "";
+    const existingKey = existing.getAttribute("data-client-key") || "";
+    if (existingSrc === url && (!clientKey || existingKey === clientKey)) {
+      if (window.snap) return Promise.resolve(true);
+      return new Promise((resolve) => {
+        existing.addEventListener("load", () => resolve(true), { once: true });
+        existing.addEventListener("error", () => resolve(false), { once: true });
+        setTimeout(() => resolve(Boolean(window.snap)), 3000);
+      });
+    }
+    existing.remove();
+    try {
+      delete (window as unknown as { snap?: unknown }).snap;
+    } catch {
+      // ignore
+    }
   }
 
   return new Promise((resolve) => {
@@ -236,9 +246,10 @@ export function usePayment() {
       const snapUrl = (meta?.snapUrl as string) ?? result.snapUrl;
       const flowType = meta?.flowType as string | undefined;
 
-      // Redirect-based gateways (Xendit, DANA, etc.): redirect directly
+      // Redirect-based gateways (DOKU, Xendit, DANA, etc.): redirect directly
       const isRedirect =
         flowType === "redirect" ||
+        result.frontendConfig?.driver === "doku" ||
         result.frontendConfig?.driver === "xendit" ||
         result.frontendConfig?.driver === "dana" ||
         !clientKey;
@@ -250,17 +261,24 @@ export function usePayment() {
 
       // Midtrans Snap flow (popup)
       if (result.tokenId) {
-        await ensureSnapScriptLoaded(clientKey, snapUrl);
+        const isProduction = Boolean(meta?.isProduction ?? result.isProduction);
+        const uiMode: SnapUiMode = "auto";
+        await ensureSnapScriptLoaded(clientKey, snapUrl, isProduction);
 
         if (window.snap?.pay) {
           window.snap.pay(result.tokenId, {
+            uiMode,
             onSuccess: (res) => {
-              opts?.onSuccess?.(res);
-              router.refresh();
+              void checkPaymentStatus(invoiceId).finally(() => {
+                opts?.onSuccess?.(res);
+                router.refresh();
+              });
             },
             onPending: (res) => {
-              opts?.onPending?.(res);
-              router.refresh();
+              void checkPaymentStatus(invoiceId).finally(() => {
+                opts?.onPending?.(res);
+                router.refresh();
+              });
             },
             onError: (err) => {
               opts?.onError?.(err);
@@ -268,8 +286,10 @@ export function usePayment() {
               router.refresh();
             },
             onClose: () => {
-              opts?.onClose?.();
-              router.refresh();
+              void checkPaymentStatus(invoiceId).finally(() => {
+                opts?.onClose?.();
+                router.refresh();
+              });
             },
           });
           return result;
@@ -282,7 +302,7 @@ export function usePayment() {
       }
       return result;
     },
-    [initiatePayment, redirectToPayment, router],
+    [checkPaymentStatus, initiatePayment, redirectToPayment, router],
   );
 
   /**
@@ -313,9 +333,10 @@ export function usePayment() {
       const snapUrl = (meta?.snapUrl as string) ?? result.snapUrl;
       const flowType = meta?.flowType as string | undefined;
 
-      // Redirect-based gateways (Xendit, DANA, etc.): return result so modal can render iframe
+      // Redirect-based gateways (DOKU, Xendit, DANA, etc.): return result so modal can render iframe
       const isRedirect =
         flowType === "redirect" ||
+        result.frontendConfig?.driver === "doku" ||
         result.frontendConfig?.driver === "xendit" ||
         result.frontendConfig?.driver === "dana" ||
         !clientKey;
@@ -325,18 +346,25 @@ export function usePayment() {
       }
 
       if (result.tokenId) {
-        await ensureSnapScriptLoaded(clientKey, snapUrl);
+        const isProduction = Boolean(meta?.isProduction ?? result.isProduction);
+        const uiMode: SnapUiMode = "auto";
+        await ensureSnapScriptLoaded(clientKey, snapUrl, isProduction);
 
         if (window.snap?.embed) {
           window.snap.embed(result.tokenId, {
             embedId,
+            uiMode,
             onSuccess: (res) => {
-              opts?.onSuccess?.(res);
-              router.refresh();
+              void checkPaymentStatus(invoiceId).finally(() => {
+                opts?.onSuccess?.(res);
+                router.refresh();
+              });
             },
             onPending: (res) => {
-              opts?.onPending?.(res);
-              router.refresh();
+              void checkPaymentStatus(invoiceId).finally(() => {
+                opts?.onPending?.(res);
+                router.refresh();
+              });
             },
             onError: (err) => {
               opts?.onError?.(err);
@@ -344,8 +372,10 @@ export function usePayment() {
               router.refresh();
             },
             onClose: () => {
-              opts?.onClose?.();
-              router.refresh();
+              void checkPaymentStatus(invoiceId).finally(() => {
+                opts?.onClose?.();
+                router.refresh();
+              });
             },
           });
           return result;
@@ -354,13 +384,18 @@ export function usePayment() {
         // Fallback to popup if embed is not available
         if (window.snap?.pay) {
           window.snap.pay(result.tokenId, {
+            uiMode,
             onSuccess: (res) => {
-              opts?.onSuccess?.(res);
-              router.refresh();
+              void checkPaymentStatus(invoiceId).finally(() => {
+                opts?.onSuccess?.(res);
+                router.refresh();
+              });
             },
             onPending: (res) => {
-              opts?.onPending?.(res);
-              router.refresh();
+              void checkPaymentStatus(invoiceId).finally(() => {
+                opts?.onPending?.(res);
+                router.refresh();
+              });
             },
             onError: (err) => {
               opts?.onError?.(err);
@@ -368,8 +403,10 @@ export function usePayment() {
               router.refresh();
             },
             onClose: () => {
-              opts?.onClose?.();
-              router.refresh();
+              void checkPaymentStatus(invoiceId).finally(() => {
+                opts?.onClose?.();
+                router.refresh();
+              });
             },
           });
           return result;
@@ -379,7 +416,7 @@ export function usePayment() {
       setError("Snap pembayaran tidak tersedia. Silakan coba lagi.");
       return result;
     },
-    [initiatePayment, router],
+    [checkPaymentStatus, initiatePayment, router],
   );
 
   /**

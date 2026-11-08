@@ -17,6 +17,8 @@ export interface CreatePaymentInput {
   customerPhone?: string;
   /** Callback URL setelah payment (general / default fallback) */
   callbackUrl?: string;
+  /** Webhook / HTTP Notification URL untuk payment gateway */
+  notificationUrl?: string;
   /** Redirect URL ketika pembayaran sukses */
   successRedirectUrl?: string;
   /** Redirect URL ketika pembayaran gagal */
@@ -45,6 +47,8 @@ export interface CreatePaymentResult {
   tokenId?: string;
   /** Session ID dari payment gateway */
   sessionId?: string;
+  /** Request ID / Idempotency key yang dikirim ke gateway */
+  requestId?: string;
   /** Expired date untuk payment */
   expiredDate?: Date;
   /** Error message jika gagal */
@@ -81,6 +85,18 @@ export interface PaymentStatusResult {
   error?: string;
 }
 
+export interface CancelPaymentInput {
+  invoiceNumber: string;
+  originalRequestId?: string;
+  reason?: string;
+}
+
+export interface CancelPaymentResult {
+  success: boolean;
+  error?: string;
+  rawResponse?: unknown;
+}
+
 /**
  * Port untuk Payment Gateway
  * Implementasi: DokuCheckoutProvider, MidtransProvider, dll
@@ -106,6 +122,11 @@ export interface PaymentGatewayPort {
    * Cek status payment secara manual (polling)
    */
   checkStatus(invoiceNumber: string): Promise<PaymentStatusResult>;
+
+  /**
+   * Batalkan transaksi di payment gateway (jika didukung)
+   */
+  cancelPayment?(input: CancelPaymentInput): Promise<CancelPaymentResult>;
 }
 
 /** Payment gateway driver type */

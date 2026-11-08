@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useLandingPage } from "@/hooks/use-landing-page";
+import dynamic from "next/dynamic";
 import { LandingHeader } from "./components/landing-header";
 import { LandingHero } from "./components/landing-hero";
 import { LandingModels } from "./components/landing-models";
@@ -11,12 +12,29 @@ import { LandingSteps } from "./components/landing-steps";
 import { LandingPricing } from "./components/landing-pricing";
 import { LandingFaq } from "./components/landing-faq";
 import { LandingFooter } from "./components/landing-footer";
-import { LoginModal } from "./components/login-modal";
-import { RegisterModal } from "./components/register-modal";
-import { ForgotPasswordModal } from "./components/forgot-password-modal";
-import { OtpModal } from "@/components/otp-modal";
+import { ShowcaseInspectorModal } from "./components/showcase-inspector-modal";
 import type { PublicPackage } from "@/lib/server-api";
 import classes from "./components/landing.module.css";
+
+const LoginModal = dynamic(
+  () => import("./components/login-modal").then((m) => m.LoginModal),
+  { ssr: false }
+);
+
+const RegisterModal = dynamic(
+  () => import("./components/register-modal").then((m) => m.RegisterModal),
+  { ssr: false }
+);
+
+const ForgotPasswordModal = dynamic(
+  () => import("./components/forgot-password-modal").then((m) => m.ForgotPasswordModal),
+  { ssr: false }
+);
+
+const OtpModal = dynamic(
+  () => import("@/components/otp-modal").then((m) => m.OtpModal),
+  { ssr: false }
+);
 
 interface LandingPageViewProps {
   packages?: PublicPackage[];
@@ -28,6 +46,7 @@ export function LandingPageView({ packages }: LandingPageViewProps = {}) {
     login,
     register,
     forgotPassword,
+    showcase,
     scrollToSection,
     handleStartCreation,
     handleOpenLogin,
@@ -35,6 +54,7 @@ export function LandingPageView({ packages }: LandingPageViewProps = {}) {
     handleBackToLoginFromForgot,
     handleOpenRegisterFromLogin,
     handleOpenLoginFromRegister,
+    handleTryPromptInStudio,
   } = useLandingPage();
 
   return (
@@ -53,7 +73,10 @@ export function LandingPageView({ packages }: LandingPageViewProps = {}) {
         />
 
         {/* Inspiration Showcase Gallery */}
-        <LandingModels onStartCreation={handleStartCreation} />
+        <LandingModels
+          onStartCreation={handleStartCreation}
+          showcase={showcase}
+        />
 
         {/* Core Features & Workflow Bento Grid */}
         <LandingFeatures />
@@ -142,6 +165,13 @@ export function LandingPageView({ packages }: LandingPageViewProps = {}) {
         resendPending={login.resendPending}
         resendCooldown={login.resendCooldown}
         resendSuccessMessage={login.resendSuccessMessage}
+      />
+
+      <ShowcaseInspectorModal
+        opened={Boolean(showcase.inspectorItem)}
+        item={showcase.inspectorItem}
+        onClose={showcase.closeInspector}
+        onTryInStudio={handleTryPromptInStudio}
       />
     </div>
   );

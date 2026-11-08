@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, Checkbox, Group, Modal, Paper, ScrollArea, Stack, Text } from "@mantine/core";
 import { ErrorAlert } from "./error-alert";
 import { useI18n } from "@/lib/i18n";
+import { requestJson } from "@/lib/api";
+import type { LegalDocumentDto } from "@/lib/legal";
 
 export interface UploadPolicyModalProps {
   opened: boolean;
@@ -24,6 +26,24 @@ export function UploadPolicyModal({
 }: UploadPolicyModalProps) {
   const t = useI18n("modals");
   const [agreed, setAgreed] = useState(false);
+  const [doc, setDoc] = useState<LegalDocumentDto | null>(null);
+
+  useEffect(() => {
+    if (!opened) return;
+    let active = true;
+    requestJson<LegalDocumentDto>("/api/catalog/legal/upload-policy")
+      .then((res) => {
+        if (active && res.ok && res.data) {
+          setDoc(res.data);
+        }
+      })
+      .catch(() => {
+        // Fallback
+      });
+    return () => {
+      active = false;
+    };
+  }, [opened]);
 
   const handleClose = () => {
     if (!loading) {
@@ -45,7 +65,7 @@ export function UploadPolicyModal({
     <Modal
       opened={opened}
       onClose={handleClose}
-      title={t("upload_policy.title")}
+      title={doc?.title || t("upload_policy.title")}
       centered
       size="md"
       closeOnClickOutside={!loading}
@@ -58,18 +78,26 @@ export function UploadPolicyModal({
               <Text size="sm" fw={600}>
                 {t("upload_policy.heading")}
               </Text>
-              <Text size="xs" c="dimmed">
-                <strong>{t("upload_policy.rule_1_title")}</strong> {t("upload_policy.rule_1_desc")}
-              </Text>
-              <Text size="xs" c="dimmed">
-                <strong>{t("upload_policy.rule_2_title")}</strong> {t("upload_policy.rule_2_desc")}
-              </Text>
-              <Text size="xs" c="dimmed">
-                <strong>{t("upload_policy.rule_3_title")}</strong> {t("upload_policy.rule_3_desc")}
-              </Text>
-              <Text size="xs" c="dimmed">
-                <strong>{t("upload_policy.rule_4_title")}</strong> {t("upload_policy.rule_4_desc")}
-              </Text>
+              {doc?.contentId ? (
+                <Text size="xs" c="dimmed" lh={1.6}>
+                  {doc.contentId}
+                </Text>
+              ) : (
+                <>
+                  <Text size="xs" c="dimmed">
+                    <strong>{t("upload_policy.rule_1_title")}</strong> {t("upload_policy.rule_1_desc")}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    <strong>{t("upload_policy.rule_2_title")}</strong> {t("upload_policy.rule_2_desc")}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    <strong>{t("upload_policy.rule_3_title")}</strong> {t("upload_policy.rule_3_desc")}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    <strong>{t("upload_policy.rule_4_title")}</strong> {t("upload_policy.rule_4_desc")}
+                  </Text>
+                </>
+              )}
             </Stack>
           </ScrollArea.Autosize>
         </Paper>

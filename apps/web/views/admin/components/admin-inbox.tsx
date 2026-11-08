@@ -596,7 +596,7 @@ export function AdminInbox({
                         variant="light"
                         color={isMidtrans ? "blue" : "gray"}
                       >
-                        {isMidtrans ? "Midtrans Snap" : "Manual Transfer"}
+                        {isMidtrans ? "Midtrans" : "Manual Transfer"}
                       </Badge>
                     </Group>
                     {item.gatewayPaymentChannel && (
@@ -813,7 +813,7 @@ export function AdminInbox({
                   </div>
                   <div style={{ textAlign: "right" }}>
                     <Badge size="xs" variant="light" color={isMidtrans ? "blue" : "gray"}>
-                      {isMidtrans ? "Midtrans Snap" : "Manual Transfer"}
+                      {isMidtrans ? "Midtrans" : "Manual Transfer"}
                     </Badge>
                     <Text size="xs" c="dimmed" suppressHydrationWarning mt={2}>
                       {activeTab === "kurasi" && item.proofSubmittedAt

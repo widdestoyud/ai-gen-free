@@ -36,7 +36,7 @@ export function GenerateAspectMenu({
     <Menu position="top-end" shadow="md" width={280} onClose={() => setHoveredValue(null)}>
       <Menu.Target>
         <UnstyledButton className={classes.menuBtn} aria-label={t("aria.aspect_ratio")}>
-          <span>{value}</span>
+          <span suppressHydrationWarning>{value}</span>
         </UnstyledButton>
       </Menu.Target>
       <Menu.Dropdown onMouseLeave={() => setHoveredValue(null)}>

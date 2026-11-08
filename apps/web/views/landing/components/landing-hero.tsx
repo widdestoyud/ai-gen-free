@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import classes from "./landing.module.css";
 import { useI18n } from "@/lib/i18n";
 
@@ -13,32 +13,32 @@ const TEMPLATE_CAROUSEL_CARDS = [
   {
     id: "logos",
     titleKey: "hero.card_logos",
-    image: "/dreamina/carousel-logos.webp",
+    image: "/dreamina/carousel-logos.avif",
   },
   {
     id: "video",
     titleKey: "hero.card_video",
-    image: "/dreamina/carousel-video.webp",
+    image: "/dreamina/carousel-video.avif",
   },
   {
     id: "trending",
     titleKey: "hero.card_trending",
-    image: "/dreamina/carousel-trending.webp",
+    image: "/dreamina/carousel-trending.avif",
   },
   {
     id: "photo",
     titleKey: "hero.card_photo",
-    image: "/dreamina/carousel-photo.webp",
+    image: "/dreamina/carousel-photo.avif",
   },
   {
     id: "style",
     titleKey: "hero.card_style",
-    image: "/dreamina/carousel-style.webp",
+    image: "/dreamina/carousel-style.avif",
   },
   {
     id: "poster",
     titleKey: "hero.card_poster",
-    image: "/dreamina/carousel-poster.webp",
+    image: "/dreamina/carousel-poster.avif",
   },
 ];
 
@@ -56,6 +56,28 @@ export function LandingHero({
   const t = useI18n("landing");
   const videoRef = useRef<HTMLVideoElement>(null);
   const templateSectionRef = useRef<HTMLElement>(null);
+  const [loadVideo, setLoadVideo] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const nav = navigator as unknown as { connection?: { saveData?: boolean } };
+    if (nav.connection?.saveData) return;
+
+    if ("requestIdleCallback" in window) {
+      const handle = (window as unknown as { requestIdleCallback: (cb: () => void, opts: { timeout: number }) => number }).requestIdleCallback(
+        () => {
+          setLoadVideo(true);
+        },
+        { timeout: 3000 },
+      );
+      return () => {
+        (window as unknown as { cancelIdleCallback: (id: number) => void }).cancelIdleCallback(handle);
+      };
+    } else {
+      const timer = setTimeout(() => setLoadVideo(true), 2000);
+      return () => clearTimeout(timer);
+    }
+  }, []);
 
   const handleSwipeDown = () => {
     if (templateSectionRef.current) {
@@ -72,19 +94,27 @@ export function LandingHero({
           With Swipe for more (Does NOT overlap with Carousel)
           ================================================================== */}
       <section id="hero-banner" className={classes.heroBannerWindow}>
-        {/* Full-Screen Video Background */}
-        <video
-          ref={videoRef}
+        {/* Full-Screen Visual: AVIF Poster (Priority High) + On-Demand Idle Video */}
+        <img
+          src="/landing-page/hero-main.avif"
+          alt="satulabs.id Visual Studio"
           className={classes.dreaminaBgVideo}
-          autoPlay
-          loop
-          muted
-          playsInline
-          preload="auto"
-          poster="/landing-page/hero-main.webp"
-        >
-          <source src="/landing-page/hero-main.mp4" type="video/mp4" />
-        </video>
+          fetchPriority="high"
+          loading="eager"
+        />
+        {loadVideo && (
+          <video
+            ref={videoRef}
+            className={classes.dreaminaBgVideo}
+            autoPlay
+            loop
+            muted
+            playsInline
+            preload="none"
+          >
+            <source src="/landing-page/hero-main.mp4" type="video/mp4" />
+          </video>
+        )}
 
         {/* Video Darkening Overlay */}
         <div className={classes.dreaminaVideoOverlay} />
@@ -127,13 +157,13 @@ export function LandingHero({
           </button>
         </div>
 
-        {/* Swipe down indicator — icon only, no background or border */}
-        <div
+        {/* Swipe down indicator — semantic button, icon only, no background or border */}
+        <button
+          type="button"
           className={classes.swipeIndicator}
           onClick={handleSwipeDown}
-          role="button"
-          tabIndex={0}
           title={t("hero.swipe_title")}
+          aria-label={t("hero.swipe_title")}
         >
           <svg
             className={classes.swipeArrowIcon}
@@ -149,7 +179,7 @@ export function LandingHero({
             <line x1="12" y1="5" x2="12" y2="19" />
             <polyline points="19 12 12 19 5 12" />
           </svg>
-        </div>
+        </button>
       </section>
 
       {/* ==================================================================

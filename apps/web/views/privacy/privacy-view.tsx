@@ -1,9 +1,43 @@
 "use client";
 
-import { Container, Stack, Title, Text, Paper, Button, Group, Divider, Badge, List } from "@mantine/core";
+import { useEffect, useState } from "react";
+import {
+  Container,
+  Stack,
+  Title,
+  Text,
+  Paper,
+  Button,
+  Group,
+  Divider,
+  Badge,
+  List,
+} from "@mantine/core";
 import Link from "next/link";
+import { requestJson } from "@/lib/api";
+import type { LegalDocumentDto } from "@/lib/legal";
+import { formatDateId } from "@/lib/format";
+import classes from "./privacy.module.css";
 
 export function PrivacyPageView() {
+  const [doc, setDoc] = useState<LegalDocumentDto | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    requestJson<LegalDocumentDto>("/api/catalog/legal/privacy")
+      .then((res) => {
+        if (active && res.ok && res.data) {
+          setDoc(res.data);
+        }
+      })
+      .catch(() => {
+        // Fallback to static text
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <Container size="md" py={60}>
       <Stack gap="xl">
@@ -32,17 +66,19 @@ export function PrivacyPageView() {
             Back to Home
           </Button>
           <Badge variant="outline" color="teal">
-            Last updated: September 2026
+            {doc
+              ? `Versi ${doc.version} · ${formatDateId(doc.publishedAt)}`
+              : "Last updated: September 2026"}
           </Badge>
         </Group>
 
         <div>
           <Title order={1} fz={{ base: "1.8rem", sm: "2.4rem" }} fw={900} mb="xs">
-            Privacy Policy
+            {doc?.title || "Kebijakan Privasi (Privacy Policy)"}
           </Title>
           <Text c="dimmed" size="sm">
-            Your privacy and data confidentiality are top priorities at{" "}
-            <strong style={{ color: "#60a5fa" }}>satulabs.id</strong>. This policy explains how we collect, use, and safeguard your personal information.
+            Privasi dan kerahasiaan data Anda adalah prioritas utama di{" "}
+            <span className={classes.brandHighlight}>satulabs.id</span>. Kebijakan ini menjelaskan bagaimana kami mengumpulkan, menggunakan, dan melindungi data pribadi Anda.
           </Text>
         </div>
 
@@ -50,109 +86,64 @@ export function PrivacyPageView() {
 
         <Paper p="xl" withBorder radius="md" bg="var(--mantine-color-dark-8, #14171f)">
           <Stack gap="xl">
-            <section>
-              <Title order={3} size="h4" mb="xs" c="white">
-                1. Information We Collect
-              </Title>
-              <Stack gap="md" mt="xs">
-                <div>
-                  <Text fw={600} size="sm" c="gray.2" mb="xs">
-                    1.1. Personal Information
-                  </Text>
-                  <Text size="sm" c="gray.3" lh={1.6} mb="xs">
-                    When you interact with us, we may collect personal information, including but not limited to:
-                  </Text>
-                  <List spacing="xs" size="sm" c="gray.3" pl="md">
-                    <List.Item>Name</List.Item>
-                    <List.Item>Email address</List.Item>
-                    <List.Item>Phone number</List.Item>
-                    <List.Item>Company name</List.Item>
-                    <List.Item>Payment details (for services)</List.Item>
-                    <List.Item>Any other information you provide when contacting us or signing up for services</List.Item>
-                  </List>
-                </div>
+            {doc?.contentId ? (
+              <div className={classes.preLineContent}>
+                <Text size="sm" c="gray.3" lh={1.8}>
+                  {doc.contentId}
+                </Text>
+              </div>
+            ) : (
+              <>
+                <section>
+                  <Title order={3} size="h4" mb="xs" c="white">
+                    1. Informasi yang Kami Kumpulkan
+                  </Title>
+                  <Stack gap="md" mt="xs">
+                    <div>
+                      <Text fw={600} size="sm" c="gray.2" mb="xs">
+                        1.1. Data Pengguna
+                      </Text>
+                      <Text size="sm" c="gray.3" lh={1.6} mb="xs">
+                        Kami hanya mengumpulkan informasi yang esensial untuk memproses akun dan antrean kreasi:
+                      </Text>
+                      <List spacing="xs" size="sm" c="gray.3" pl="md">
+                        <List.Item>Alamat email aktif untuk verifikasi OTP login</List.Item>
+                        <List.Item>Nama tampilan / profil pengguna</List.Item>
+                        <List.Item>Riwayat transaksi dan mutasi saldo sparks</List.Item>
+                        <List.Item>Parameter prompt kreasi yang Anda kirimkan ke studio</List.Item>
+                      </List>
+                    </div>
 
-                <div>
-                  <Text fw={600} size="sm" c="gray.2" mb="xs">
-                    1.2. Automatically Collected Information
+                    <div>
+                      <Text fw={600} size="sm" c="gray.2" mb="xs">
+                        1.2. Transparansi Antrean &amp; Keamanan Sesi
+                      </Text>
+                      <Text size="sm" c="gray.3" lh={1.6}>
+                        Data teknis sesi dan alamat IP sementara dicatat semata-mata untuk mencegah serangan brute-force, memastikan proteksi satu sesi aktif anti-bajak, dan melindungi saldo akun Anda.
+                      </Text>
+                    </div>
+                  </Stack>
+                </section>
+
+                <section>
+                  <Title order={3} size="h4" mb="xs" c="white">
+                    2. Kerahasiaan Karya &amp; Retensi 14 Hari
+                  </Title>
+                  <Text size="sm" c="gray.3" lh={1.6}>
+                    Seluruh gambar dan video yang Anda buat adalah milik Anda secara privat dan <strong>bukan konsumsi publik</strong>. Kami menyediakan retensi penyimpanan cloud selama 14 hari di Galeri pribadi Anda. Kami <strong>tidak pernah menjual data Anda</strong> atau menggunakan karya Anda sebagai data latih model AI publik tanpa persetujuan eksplisit.
                   </Text>
-                  <Text size="sm" c="gray.3" lh={1.6} mb="xs">
-                    When you visit our website, we may automatically collect:
+                </section>
+
+                <section>
+                  <Title order={3} size="h4" mb="xs" c="white">
+                    3. Keamanan &amp; Perlindungan Data
+                  </Title>
+                  <Text size="sm" c="gray.3" lh={1.6}>
+                    Seluruh transmisi data antara peramban Anda dan studio Satulabs dienkripsi dengan standar HTTPS / TLS mutakhir. Token autentikasi sesi disimpan dalam cookie aman beratribut HttpOnly dan SameSite=Lax.
                   </Text>
-                  <List spacing="xs" size="sm" c="gray.3" pl="md">
-                    <List.Item>IP address</List.Item>
-                    <List.Item>Browser type and version</List.Item>
-                    <List.Item>Pages you visit and the time spent on them</List.Item>
-                    <List.Item>Device type and operating system</List.Item>
-                    <List.Item>Cookies and tracking data</List.Item>
-                  </List>
-                </div>
-
-                <div>
-                  <Text fw={600} size="sm" c="gray.2" mb="xs">
-                    1.3. Information from Third Parties
-                  </Text>
-                  <Text size="sm" c="gray.3" lh={1.6} mb="xs">
-                    We may receive information from:
-                  </Text>
-                  <List spacing="xs" size="sm" c="gray.3" pl="md">
-                    <List.Item>Social media platforms (if you interact with our pages)</List.Item>
-                    <List.Item>Analytics providers (Google Analytics, etc.)</List.Item>
-                    <List.Item>Payment processors</List.Item>
-                  </List>
-                </div>
-              </Stack>
-            </section>
-
-            <section>
-              <Title order={3} size="h4" mb="xs" c="white">
-                2. How We Use Your Information
-              </Title>
-              <Text size="sm" c="gray.3" lh={1.6} mb="xs">
-                We use the collected information to:
-              </Text>
-              <List spacing="xs" size="sm" c="gray.3" pl="md">
-                <List.Item>Provide, operate, and improve our services</List.Item>
-                <List.Item>Process transactions and send invoices</List.Item>
-                <List.Item>Respond to inquiries and customer support requests</List.Item>
-                <List.Item>Send marketing and promotional materials (you can opt-out anytime)</List.Item>
-                <List.Item>Detect and prevent fraudulent activities</List.Item>
-                <List.Item>
-                  Detect, investigate, prevent, and enforce violations of our Terms, Content Policy, fraud, abuse, trust and safety risks, and legal/compliance issues
-                </List.Item>
-                <List.Item>Comply with legal obligations</List.Item>
-              </List>
-              <Text size="sm" c="gray.2" fw={600} mt="sm">
-                We do not sell your personal data to third parties.
-              </Text>
-            </section>
-
-            <section>
-              <Title order={3} size="h4" mb="xs" c="white">
-                3. Media Retention &amp; Storage Lifecycle (14-Day Storage)
-              </Title>
-              <Text size="sm" c="gray.3" lh={1.6}>
-                Generated media files (images and videos) and uploaded inputs are stored in encrypted cloud storage with a retention lifecycle (<em>Time-to-Live</em>) of up to <strong>14 (fourteen) days</strong>. After 14 days, files are automatically and permanently deleted from our servers for storage efficiency and data privacy. Users are encouraged to download and back up their media to their own devices before this period expires.
-              </Text>
-            </section>
-
-            <section>
-              <Title order={3} size="h4" mb="xs" c="white">
-                4. Service Providers
-              </Title>
-              <Text size="sm" c="gray.3" lh={1.6}>
-                We may share data with third-party vendors who help us run our business (e.g., payment processors, cloud hosting, analytics providers).
-              </Text>
-            </section>
-
-            <section>
-              <Title order={3} size="h4" mb="xs" c="white">
-                5. Security &amp; Encryption
-              </Title>
-              <Text size="sm" c="gray.3" lh={1.6}>
-                We apply strict technical and operational security measures: encrypted HTTPS/TLS communication protocols, one-way cryptographic password and token hashing, and single active session controls per account to protect against unauthorized access and session hijacking.
-              </Text>
-            </section>
+                </section>
+              </>
+            )}
           </Stack>
         </Paper>
 
@@ -164,7 +155,7 @@ export function PrivacyPageView() {
             gradient={{ from: "#3b82f6", to: "#8b5cf6", deg: 135 }}
             size="md"
           >
-            I Understand &amp; Back to Home
+            Saya Mengerti &amp; Kembali ke Beranda
           </Button>
         </Group>
       </Stack>

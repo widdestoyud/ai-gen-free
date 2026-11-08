@@ -152,7 +152,7 @@ export function CheckoutView() {
     refetchOnMount: "always",
   });
 
-  const onlineEnabled = paymentConfig ? Boolean(paymentConfig.onlineEnabled) : false;
+  const onlineEnabled = paymentConfig ? Boolean(paymentConfig.onlineEnabled) : true;
   const manualEnabled = paymentConfig ? Boolean(paymentConfig.manualEnabled) : true;
   const activeGateway = paymentConfig?.activeOnlineGateway || "online";
 
@@ -160,46 +160,36 @@ export function CheckoutView() {
   const paymentOptions: PaymentOption[] = useMemo(() => {
     const options: PaymentOption[] = [];
 
+    // 1. Pembayaran Online (Primary / Default)
     if (onlineEnabled) {
-      let onlineLabel = "Pembayaran Online";
-      if (activeGateway === "dana") {
-        onlineLabel = "DANA";
-      } else if (activeGateway === "doku") {
-        onlineLabel = "Pembayaran Online (DOKU)";
-      } else if (activeGateway === "midtrans") {
-        onlineLabel = "Pembayaran Online (Midtrans)";
-      } else if (activeGateway === "xendit") {
-        onlineLabel = "Pembayaran Online (Xendit)";
-      }
-
       options.push({
         id: "online",
-        label: onlineLabel,
-        renderLogo: (active) => (
-          <OnlinePaymentLogo active={active} gateway={activeGateway} />
-        ),
+        label: "Online",
+        renderLogo: (active) => <OnlinePaymentLogo active={active} />,
       });
     }
 
+    // 2. Pembayaran Manual
     if (manualEnabled) {
       options.push({
         id: "manual",
-        label: "Transfer Manual",
-        renderLogo: (active) => <BankTransferLogo active={active} />,
+        label: "Manual",
+        renderLogo: (active) => <BankTransferLogo active={active} label="Manual" />,
       });
     }
 
     return options;
-  }, [onlineEnabled, manualEnabled, activeGateway]);
+  }, [onlineEnabled, manualEnabled]);
 
   // Sync default selected method if current selection is disabled
   useEffect(() => {
+    if (!paymentConfig) return;
     if (!onlineEnabled && manualEnabled && selectedMethod === "online") {
       setSelectedMethod("manual");
     } else if (onlineEnabled && !manualEnabled && selectedMethod === "manual") {
       setSelectedMethod("online");
     }
-  }, [onlineEnabled, manualEnabled, selectedMethod]);
+  }, [paymentConfig, onlineEnabled, manualEnabled, selectedMethod]);
 
   useEffect(() => {
     if (profileData?.user?.email) {
@@ -456,7 +446,7 @@ export function CheckoutView() {
     paymentOptions.find((o) => o.id === selectedMethod) ||
     paymentOptions[0] || {
       id: "online",
-      label: "Pembayaran Online",
+      label: "Online",
       renderLogo: () => null,
     };
 
@@ -584,7 +574,9 @@ export function CheckoutView() {
             <div className={classes.totalRow}>
               <span className={classes.totalLabel}>{t("total_payment_label")}</span>
               <div className={classes.totalAmountBox}>
-                <span className={classes.totalMethod}>{selectedMethodObj.label.split(" ")[0]}</span>
+                <span className={classes.totalMethod}>
+                  {selectedMethodObj.id === "manual" ? "MANUAL" : "ONLINE"}
+                </span>
                 <span className={classes.totalPrice}>
                   {currentPackage ? formatIdr(currentPackage.amountIdr) : "—"}
                 </span>
@@ -621,10 +613,15 @@ export function CheckoutView() {
           invoiceId={snapInvoice.id}
           invoiceCode={snapInvoice.code}
           onSuccess={() => {
+            const invId = snapInvoice?.id;
             setSnapInvoice(null);
             void queryClient.invalidateQueries({ queryKey: queryKeys.orderInvoices() });
             void queryClient.invalidateQueries({ queryKey: queryKeys.wallet() });
-            router.push("/app/order/success");
+            if (invId) {
+              router.push(`/app/order/success?invoice=${encodeURIComponent(invId)}`);
+            } else {
+              router.push("/app/order/success");
+            }
             router.refresh();
           }}
           onPending={() => {

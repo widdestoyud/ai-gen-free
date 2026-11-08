@@ -70,8 +70,9 @@ export function OrderPageView(props: {
       return res.ok && res.data ? res.data : { available: 0, held: 0 };
     },
     initialData: props.data?.wallet,
-    staleTime: 30_000,
-    refetchOnWindowFocus: false,
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
   });
 
   // 3. Invoices query with keepPreviousData to prevent page layout shift
@@ -105,10 +106,24 @@ export function OrderPageView(props: {
         }
       : undefined,
     placeholderData: keepPreviousData,
-    staleTime: 10_000,
-    refetchOnWindowFocus: false,
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
   });
 
+  // Revalidate on browser back/forward navigation (bfcache)
+  useEffect(() => {
+    const handlePageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.orderInvoices() });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.wallet() });
+      }
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, [queryClient]);
+
+  // Real-time EventSource listener for invoice status & wallet balance events
   useEffect(() => {
     let eventSource: EventSource | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -117,10 +132,15 @@ export function OrderPageView(props: {
       try {
         eventSource = new EventSource("/api/invoices/events");
 
+        eventSource.onopen = () => {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.orderInvoices() });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.wallet() });
+        };
+
         eventSource.onmessage = (event) => {
           try {
             const parsed = JSON.parse(event.data);
-            if (parsed?.type === "invoice_updated") {
+            if (parsed?.type === "invoice_updated" || parsed?.type === "connected") {
               void queryClient.invalidateQueries({ queryKey: queryKeys.wallet() });
               void queryClient.invalidateQueries({ queryKey: queryKeys.orderInvoices() });
               void queryClient.invalidateQueries({ queryKey: queryKeys.billingLedger() });

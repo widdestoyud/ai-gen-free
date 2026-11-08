@@ -109,7 +109,7 @@ export function PackageCard({
         fullWidth
         size="md"
         variant="gradient"
-        gradient={{ from: "#3b82f6", to: "#8b5cf6", deg: 135 }}
+        gradient={{ from: "#0284c7", to: "#4f46e5", deg: 135 }}
         loading={loading}
         disabled={disabled}
         onClick={() => onSelect(id)}

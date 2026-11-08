@@ -102,14 +102,18 @@ export function RegisterModal({
         />
         <Divider label={t("register.or_email")} labelPosition="center" my={2} />
       </Stack>
-      <form onSubmit={handleSubmit} style={{ marginTop: 12 }}>
-        <Stack gap="sm">
+      <form onSubmit={handleSubmit}>
+        <Stack gap="sm" mt="xs">
           <TextInput
             label={t("register.email_label")}
             type="email"
             placeholder={t("register.email_placeholder")}
             required
-            disabled={pending}
+            disabled={pending || googleLoading}
+            autoComplete="email"
+            maxLength={254}
+            spellCheck={false}
+            aria-invalid={Boolean(error || errorCode)}
             value={email}
             onChange={(ev) => onEmailChange(ev.currentTarget.value)}
           />
@@ -117,7 +121,10 @@ export function RegisterModal({
             label={t("register.password_label")}
             description={t("register.password_hint")}
             required
-            disabled={pending}
+            disabled={pending || googleLoading}
+            autoComplete="new-password"
+            maxLength={128}
+            aria-invalid={Boolean(error || errorCode)}
             value={password}
             onChange={(ev) => onPasswordChange(ev.currentTarget.value)}
           />

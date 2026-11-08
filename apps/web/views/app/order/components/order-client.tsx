@@ -155,15 +155,10 @@ export function OrderClient(props: {
     }
 
     // Skenario 2: Jika HANYA Online Payment yang aktif
-    // Langsung redirect ke URL checkout
+    // Langsung buka gateway pembayaran online
     if (!manualEnabled && onlineEnabled) {
-      const payRes = await initiatePayment(invoiceId);
-      if (payRes?.paymentUrl) {
-        window.location.replace(payRes.paymentUrl);
-        return;
-      }
+      await handlePayGateway(invoiceId, invoiceCode);
       setBusy(false);
-      router.refresh();
       return;
     }
 
@@ -213,25 +208,50 @@ export function OrderClient(props: {
       setPayingInvoiceId(invoiceId);
       const payRes = await initiatePayment(invoiceId);
 
-      // Skenario 1: Midtrans Snap Popup
-      if (payRes?.tokenId || (payRes?.frontendConfig?.driver === "midtrans" && !payRes.paymentUrl)) {
+      if (!payRes) {
+        setPayingInvoiceId(null);
+        setError("Gagal memulai pembayaran online. Silakan coba lagi.");
+        return;
+      }
+
+      const isRedirect = Boolean(
+        payRes.paymentUrl &&
+          (activeGateway === "doku" ||
+            activeGateway === "dana" ||
+            activeGateway === "xendit" ||
+            payRes.frontendConfig?.meta?.flowType === "redirect" ||
+            payRes.frontendConfig?.driver === "doku" ||
+            payRes.frontendConfig?.driver === "xendit" ||
+            payRes.frontendConfig?.driver === "dana" ||
+            payRes.frontendConfig?.driver !== "midtrans")
+      );
+
+      // Skenario 1: Redirect URL (DOKU, DANA, Xendit, etc.)
+      if (isRedirect && payRes.paymentUrl) {
+        window.location.replace(payRes.paymentUrl);
+        return;
+      }
+
+      // Skenario 2: Midtrans Snap Popup / Modal
+      if (
+        (activeGateway === "midtrans" || payRes.frontendConfig?.driver === "midtrans") &&
+        (payRes.tokenId || payRes.paymentUrl)
+      ) {
         setSnapInvoice({ id: invoiceId, code: invoiceCode });
         setPayingInvoiceId(null);
         return;
       }
 
-      // Skenario 2: Redirect URL (DOKU, DANA, Xendit, etc.)
-      if (payRes?.paymentUrl) {
+      // Fallback: Jika ada paymentUrl, redirect ke gateway
+      if (payRes.paymentUrl) {
         window.location.replace(payRes.paymentUrl);
         return;
       }
 
       setPayingInvoiceId(null);
-      if (!payRes) {
-        setError("Gagal memulai pembayaran online. Silakan coba lagi.");
-      }
+      setError("Gagal memulai pembayaran online. Silakan coba lagi.");
     },
-    [clearPaymentError, initiatePayment],
+    [activeGateway, clearPaymentError, initiatePayment],
   );
 
   async function handleConfirmCancel() {
@@ -426,7 +446,7 @@ export function OrderClient(props: {
 
               const onlineGatewayLabel =
                 activeGateway === "midtrans"
-                  ? "Midtrans"
+                  ? "Online"
                   : activeGateway === "doku"
                     ? "DOKU"
                     : activeGateway === "dana"
@@ -593,7 +613,7 @@ export function OrderClient(props: {
 
               const onlineGatewayLabel =
                 activeGateway === "midtrans"
-                  ? "Midtrans"
+                  ? "Online"
                   : activeGateway === "doku"
                     ? "DOKU"
                     : activeGateway === "dana"
@@ -1085,11 +1105,9 @@ export function OrderClient(props: {
             onClick={async () => {
               if (busy || !choiceInvoice) return;
               setBusy(true);
-              const payRes = await initiatePayment(choiceInvoice.id);
-              if (payRes?.paymentUrl) {
-                window.location.replace(payRes.paymentUrl);
-                return;
-              }
+              const target = choiceInvoice;
+              setChoiceInvoice(null);
+              await handlePayGateway(target.id, target.uniqueCode);
               setBusy(false);
             }}
           >
@@ -1100,7 +1118,7 @@ export function OrderClient(props: {
                     {t("choice_modal.option_online_title", {
                       gateway:
                         activeGateway === "midtrans"
-                          ? "Midtrans"
+                          ? "Online"
                           : activeGateway === "doku"
                             ? "DOKU"
                             : activeGateway === "dana"
@@ -1209,9 +1227,15 @@ export function OrderClient(props: {
           invoiceId={snapInvoice.id}
           invoiceCode={snapInvoice.code}
           onSuccess={() => {
+            const invId = snapInvoice?.id;
             setSnapInvoice(null);
             void queryClient.invalidateQueries({ queryKey: queryKeys.orderInvoices() });
             void queryClient.invalidateQueries({ queryKey: queryKeys.wallet() });
+            if (invId) {
+              router.push(`/app/order/success?invoice=${encodeURIComponent(invId)}`);
+            } else {
+              router.push("/app/order/success");
+            }
             router.refresh();
           }}
           onPending={() => {

@@ -93,7 +93,7 @@ export function LandingPrivacy() {
                   component={Link}
                   href="/privacy"
                   variant="light"
-                  color="violet"
+                  color="blue"
                   size="md"
                   radius="md"
                   rightSection={
@@ -135,7 +135,7 @@ export function LandingPrivacy() {
 
               <Text size="xs" c="dimmed" mt="xs" lh={1.5}>
                 <strong>{t("privacy.notice_prefix")}</strong> {t("privacy.notice_text")}{" "}
-                <Anchor component={Link} href="/privacy" c="violet.4" size="xs">
+                <Anchor component={Link} href="/privacy" c="blue.4" size="xs">
                   {t("privacy.notice_link")}
                 </Anchor>
                 .

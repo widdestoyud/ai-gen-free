@@ -342,7 +342,7 @@ export function VirtualAccountLogo({ active = false }: { active?: boolean }) {
   );
 }
 
-export function BankTransferLogo({ active = false }: { active?: boolean }) {
+export function BankTransferLogo({ active = false, label = "Manual" }: { active?: boolean; label?: string }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
       <BankTransferIcon size={18} strokeWidth={2} />
@@ -354,16 +354,13 @@ export function BankTransferLogo({ active = false }: { active?: boolean }) {
           letterSpacing: -0.2,
         }}
       >
-        Transfer Manual
+        {label}
       </span>
     </div>
   );
 }
 
-export function OnlinePaymentLogo({ active = false, gateway = "online" }: { active?: boolean; gateway?: string }) {
-  if (gateway === "dana") {
-    return <DanaLogo active={active} />;
-  }
+export function OnlinePaymentLogo({ active = false }: { active?: boolean; gateway?: string }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
       <OnlinePaymentIcon size={20} strokeWidth={2} color={active ? "#ffffff" : "#38bdf8"} />
@@ -375,15 +372,7 @@ export function OnlinePaymentLogo({ active = false, gateway = "online" }: { acti
           letterSpacing: -0.2,
         }}
       >
-        {gateway === "midtrans"
-          ? "Online (Midtrans)"
-          : gateway === "xendit"
-            ? "Online (Xendit)"
-            : gateway === "doku"
-              ? "Online (DOKU)"
-              : gateway === "dana"
-                ? "DANA"
-                : "Pembayaran Online"}
+        Online
       </span>
     </div>
   );

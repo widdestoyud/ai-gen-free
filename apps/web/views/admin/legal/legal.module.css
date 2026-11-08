@@ -1,0 +1,8 @@
+.preWrapText {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.historyTable {
+  font-size: 13px;
+}

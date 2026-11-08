@@ -97,21 +97,28 @@ export function LoginModal({
         />
         <Divider label={t("login.or_email")} labelPosition="center" my={2} />
       </Stack>
-      <form onSubmit={handleSubmit} style={{ marginTop: 12 }}>
-        <Stack gap="sm">
+      <form onSubmit={handleSubmit}>
+        <Stack gap="sm" mt="xs">
           <TextInput
             label={t("login.email_label")}
             type="email"
             placeholder={t("login.email_placeholder")}
             required
-            disabled={pending}
+            disabled={pending || googleLoading}
+            autoComplete="email"
+            maxLength={254}
+            spellCheck={false}
+            aria-invalid={Boolean(error || errorCode)}
             value={email}
             onChange={(ev) => onEmailChange(ev.currentTarget.value)}
           />
           <PasswordInput
             label={t("login.password_label")}
             required
-            disabled={pending}
+            disabled={pending || googleLoading}
+            autoComplete="current-password"
+            maxLength={128}
+            aria-invalid={Boolean(error || errorCode)}
             value={password}
             onChange={(ev) => onPasswordChange(ev.currentTarget.value)}
           />
@@ -126,7 +133,8 @@ export function LoginModal({
                 onClick={() => {
                   if (!pending) onForgotPassword();
                 }}
-                style={{ textAlign: "left", cursor: pending ? "not-allowed" : "pointer", textDecoration: "none" }}
+                ta="left"
+                underline="never"
               >
                 {t("login.forgot_password")}
               </Anchor>

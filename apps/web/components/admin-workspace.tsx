@@ -26,6 +26,8 @@ export function AdminWorkspace({ children }: { children: ReactNode }) {
     external?: boolean;
   }> = [
     { href: "/admin", label: t("nav.curation"), icon: "inbox", matchExact: true },
+    { href: "/admin/showcase", label: "Showcase", icon: "sparkles", matchExact: false },
+    { href: "/admin/legal", label: "Legal CMS", icon: "shield-check", matchExact: false },
     { href: "/admin/models", label: t("nav.models"), icon: "cpu", matchExact: false },
     { href: "/admin/packages", label: t("nav.packages"), icon: "package", matchExact: false },
     { href: "/admin/settings", label: t("nav.settings"), icon: "sliders-horizontal", matchExact: false },

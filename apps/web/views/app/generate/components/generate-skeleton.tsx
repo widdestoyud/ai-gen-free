@@ -2,7 +2,13 @@
 
 import { Text } from "@mantine/core";
 import { useEffect, useRef, useState } from "react";
-import { getProgressMessage, getProgressStageKey } from "@/lib/progress-messages";
+import { AppLink } from "@/components/app-link";
+import {
+  formatElapsedTime,
+  getEngineStageText,
+  getProgressMessage,
+  getProgressStageKey,
+} from "@/lib/progress-messages";
 import classes from "./generate-studio.module.css";
 
 function parseAspectRatio(ratioStr: string): { w: number; h: number; ratio: number } {
@@ -23,9 +29,17 @@ export function GenerateSkeleton({
   mediaType?: "image" | "video";
 }) {
   const [fakeProgress, setFakeProgress] = useState(12);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [msgIndex, setMsgIndex] = useState(() => Math.floor(Math.random() * 20));
   const prevStageRef = useRef<string>("10");
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const { w: ratioW, h: ratioH, ratio: ratioMultiplier } = parseAspectRatio(aspectRatio);
 
@@ -272,6 +286,42 @@ export function GenerateSkeleton({
                   </Text>
                 </div>
               </div>
+
+              {/* Extended Wait Telemetry & Reassurance */}
+              {elapsedSeconds >= 60 ? (
+                <div className={classes.skeletonExtendedTelemetry}>
+                  <div className={classes.skeletonHeartbeatPill}>
+                    <span className={classes.skeletonHeartbeatDot} />
+                    <span className={classes.skeletonTimerText}>
+                      {formatElapsedTime(elapsedSeconds)}
+                    </span>
+                    <span className={classes.skeletonPillDivider}>•</span>
+                    <span className={classes.skeletonEngineStageText}>
+                      {getEngineStageText(elapsedSeconds)}
+                    </span>
+                  </div>
+
+                  <div className={classes.skeletonGuaranteeBox}>
+                    <div className={classes.skeletonGuaranteeHeader}>
+                      <span className={classes.skeletonGuaranteeBadge}>
+                        🛡️ Saldo Koin Aman (On Hold)
+                      </span>
+                    </div>
+                    <Text className={classes.skeletonGuaranteeText}>
+                      Koin hanya dipotong jika hasil karya berhasil tersimpan di galeri Anda. Jika antrean bermasalah, koin kembali 100% otomatis.
+                    </Text>
+                  </div>
+
+                  <div className={classes.skeletonMultitaskNote}>
+                    <Text size="xs" className={classes.skeletonMultitaskText}>
+                      Boleh tinggalkan halaman ini — hasil karya otomatis tersimpan di Library.
+                    </Text>
+                    <AppLink href="/app/library" className={classes.skeletonLibraryBtn}>
+                      Buka Library
+                    </AppLink>
+                  </div>
+                </div>
+              ) : null}
             </div>
           </div>
         </div>

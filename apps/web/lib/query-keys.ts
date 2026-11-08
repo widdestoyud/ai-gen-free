@@ -12,6 +12,18 @@ export const queryKeys = {
   catalogGenerate: () => ["catalog-generate"] as const,
 
   /**
+   * Public Showcase Gallery
+   * Endpoint: GET /api/catalog/showcase
+   */
+  catalogShowcase: (filter?: string) => ["catalog-showcase", filter ?? "all"] as const,
+
+  /**
+   * Public Legal Document Clause
+   * Endpoint: GET /api/catalog/legal/:slug
+   */
+  catalogLegal: (slug: string) => ["catalog-legal", slug] as const,
+
+  /**
    * Top-Up Packages & Pricing Catalog for Checkout / Pricing
    * Endpoint: GET /api/catalog/packages
    */

@@ -42,7 +42,19 @@ export async function requestJson<T>(
 
     const data = (await res.json()) as T & ApiErrorBody;
     if (!res.ok) {
-      if (res.status === 401 && typeof window !== "undefined" && window.location.pathname.startsWith("/app")) {
+      const isAuthEndpoint =
+        url.includes("/login") ||
+        url.includes("/otp") ||
+        url.includes("/register") ||
+        url.includes("/session") ||
+        url.includes("/customer-profile");
+
+      if (
+        res.status === 401 &&
+        !isAuthEndpoint &&
+        typeof window !== "undefined" &&
+        window.location.pathname.startsWith("/app")
+      ) {
         window.location.href = "/";
       }
       return {

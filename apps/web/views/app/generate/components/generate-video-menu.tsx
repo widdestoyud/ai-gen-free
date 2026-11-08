@@ -21,7 +21,7 @@ export function GenerateDurationMenu({
       <Menu.Target>
         <UnstyledButton className={classes.menuBtn} aria-label={t("aria.video_duration")}>
           <AppIcon name="clock" size={14} />
-          <span>{value}</span>
+          <span suppressHydrationWarning>{value}</span>
         </UnstyledButton>
       </Menu.Target>
       <Menu.Dropdown>
@@ -54,7 +54,7 @@ export function GenerateResolutionMenu({
       <Menu.Target>
         <UnstyledButton className={classes.menuBtn} aria-label={t("aria.video_resolution")}>
           <AppIcon name="monitor" size={14} />
-          <span>{value}</span>
+          <span suppressHydrationWarning>{value}</span>
         </UnstyledButton>
       </Menu.Target>
       <Menu.Dropdown>
