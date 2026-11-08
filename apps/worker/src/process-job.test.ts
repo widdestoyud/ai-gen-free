@@ -13,6 +13,7 @@ import { MemoryObjectStorage } from "@ai-gen-free/storage";
 import { DummyProvider, PNG_1X1 } from "./dummy.js";
 import {
   processGenerateJob,
+  resolveAdaptivePollIntervalMs,
   resolveJobTimeoutMs,
   type GenerateJobRecord,
   type GenerateJobStore,
@@ -738,12 +739,23 @@ test("publishes progress and success events to Redis Pub/Sub", async () => {
   assert.ok(event3.output?.url);
 });
 
-test("resolveJobTimeoutMs resolves 90s for image and 240s for video", () => {
-  assert.equal(resolveJobTimeoutMs("t2i"), 90_000);
-  assert.equal(resolveJobTimeoutMs("i2i"), 90_000);
-  assert.equal(resolveJobTimeoutMs("t2v"), 240_000);
-  assert.equal(resolveJobTimeoutMs("i2v"), 240_000);
+test("resolveJobTimeoutMs resolves 300s for image and 300s for video default", () => {
+  assert.equal(resolveJobTimeoutMs("t2i"), 300_000);
+  assert.equal(resolveJobTimeoutMs("i2i"), 300_000);
+  assert.equal(resolveJobTimeoutMs("t2v"), 300_000);
+  assert.equal(resolveJobTimeoutMs("i2v"), 300_000);
   assert.equal(resolveJobTimeoutMs("t2i", 45_000), 45_000);
+});
+
+test("resolveAdaptivePollIntervalMs adapts interval according to elapsed time", () => {
+  assert.equal(resolveAdaptivePollIntervalMs(0), 3_000);
+  assert.equal(resolveAdaptivePollIntervalMs(15_000), 3_000);
+  assert.equal(resolveAdaptivePollIntervalMs(29_999), 3_000);
+  assert.equal(resolveAdaptivePollIntervalMs(30_000), 6_000);
+  assert.equal(resolveAdaptivePollIntervalMs(60_000), 6_000);
+  assert.equal(resolveAdaptivePollIntervalMs(89_999), 6_000);
+  assert.equal(resolveAdaptivePollIntervalMs(90_000), 12_000);
+  assert.equal(resolveAdaptivePollIntervalMs(180_000), 12_000);
 });
 
 test("fast-fails in 0s with W007 and releases hold when CircuitBreaker is OPEN", async () => {

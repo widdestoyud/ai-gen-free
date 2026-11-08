@@ -17,6 +17,8 @@ import {
   createPrismaRetentionStore,
   runRetentionSweep,
 } from "./retention.js";
+import { processLegalBroadcastJob } from "./legal-notify.js";
+import { createLegalMailer } from "./legal-mailer.js";
 
 const healthPort = Number(process.env.WORKER_HEALTH_PORT ?? 3002);
 const redisUrl = process.env.REDIS_URL ?? "redis://127.0.0.1:6379";
@@ -148,6 +150,30 @@ retentionWorker.on("error", (err) => {
   console.error("retention worker error", err);
 });
 
+// Queue `legal-notify` terisolasi untuk pengiriman email pembaruan klausul
+const legalNotifyConnection = connection.duplicate();
+const legalMailer = createLegalMailer();
+const legalWorker = new Worker(
+  "legal-notify",
+  async (job) => {
+    await processLegalBroadcastJob({
+      data: job.data,
+      mailer: legalMailer,
+    });
+    return { broadcastJobId: job.data.broadcastJobId };
+  },
+  {
+    connection: legalNotifyConnection,
+    concurrency: 1,
+    lockDuration: 300_000,
+    stalledInterval: 30_000,
+  },
+);
+
+legalWorker.on("error", (err) => {
+  console.error("legal-notify worker error", err);
+});
+
 await retentionQueue.upsertJobScheduler(
   "retention-sweep",
   { every: RETENTION_EVERY_MS },
@@ -205,10 +231,12 @@ app.get("/health", async () => {
 });
 
 const shutdown = async () => {
+  await legalWorker.close();
   await worker.close();
   await retentionWorker.close();
   await queue.close();
   await retentionQueue.close();
+  await legalNotifyConnection.quit();
   await retentionConnection.quit();
   await connection.quit();
   await app.close();
