@@ -397,7 +397,7 @@ export function GenerateStudio(props?: {
                 ref={ctrl.textareaRef}
                 placeholder={t("prompt.placeholder")}
                 value={ctrl.prompt}
-                disabled={isMagicPromptLoading}
+                disabled={isMagicPromptLoading || ctrl.isGenerating}
                 onChange={(e) => {
                   ctrl.handlePromptChange(e.currentTarget.value, e.currentTarget.selectionStart);
                   measureHeight();
