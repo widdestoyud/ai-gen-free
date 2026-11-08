@@ -28,11 +28,31 @@ test("parses progress percent strings", () => {
 test("policy fail codes vs other 4xx", () => {
   assert.equal(isPolicyFailCode("SensitiveContentDetected"), true);
   assert.equal(isPolicyFailCode("ImageSensitiveContentDetected"), true);
-  assert.equal(isPolicyFailCode("InvalidParameter"), true);
+  assert.equal(isPolicyFailCode("InvalidParameter"), false);
   assert.equal(isPolicyFailCode("ContentPolicyViolation"), true);
   assert.equal(isPolicyFailCode("AccountOverdue"), false);
   assert.equal(classifySirayFailure("SensitiveContentDetected"), JobErrorCodes.PROVIDER_POLICY);
+  assert.equal(classifySirayFailure("InvalidParameter"), JobErrorCodes.PROVIDER_ERROR);
   assert.equal(classifySirayFailure("ModelNotFound"), JobErrorCodes.PROVIDER_ERROR);
+});
+
+test("detects policy failure from fail_reason when fail_code is undefined or generic", () => {
+  assert.equal(
+    isPolicyFailCode(undefined, "rejected by moderation: API returned non-200 status: 400, body: {\"code\":\"moderation_blocked\",\"safety_violations\":[\"sexual\"]}"),
+    true
+  );
+  assert.equal(
+    isPolicyFailCode(undefined, "rejected by moderation"),
+    true
+  );
+  assert.equal(
+    classifySirayFailure(undefined, "Azure OpenAI content filter: safety_violations=[sexual]"),
+    JobErrorCodes.PROVIDER_POLICY
+  );
+  assert.equal(
+    classifySirayFailure(undefined, "Connection timeout to upstream model"),
+    JobErrorCodes.PROVIDER_ERROR
+  );
 });
 
 test("HTTP classification: auth terminal, 429 retryable", () => {

@@ -36,6 +36,7 @@ export type SirayProviderOptions = {
 
 type SirayTaskData = {
   task_id?: string;
+  id?: string;
   status?: string;
   progress?: string | number;
   outputs?: unknown;
@@ -111,7 +112,7 @@ export class SirayProvider implements GenerationProvider {
     if (state === "failed") {
       return {
         state,
-        errorCode: classifySirayFailure(data.fail_code),
+        errorCode: classifySirayFailure(data.fail_code, data.fail_reason),
         progress: parseSirayProgress(data.progress),
       };
     }
@@ -180,14 +181,14 @@ export class SirayProvider implements GenerationProvider {
       throw new RetryableProviderError(`Siray HTTP ${res.status}`);
     }
     if (!res.ok) {
-      const classified = classifySirayHttpStatus(res.status, failCode);
+      const classified = classifySirayHttpStatus(res.status, failCode, parsed.message);
       if (classified.retryable) {
         throw new RetryableProviderError(`Siray HTTP ${res.status}`);
       }
       throw new TerminalProviderError(classified.errorCode, `Siray HTTP ${res.status}`);
     }
     if (typeof parsed.code === "string" && parsed.code && parsed.code !== "success") {
-      const classified = classifySirayHttpStatus(400, failCode ?? parsed.code);
+      const classified = classifySirayHttpStatus(400, failCode ?? parsed.code, parsed.message);
       throw new TerminalProviderError(classified.errorCode, parsed.message ?? parsed.code);
     }
     return parsed;
@@ -221,18 +222,81 @@ function redactSirayBody(body: unknown): unknown {
   return copy;
 }
 
-/** Seedream t2i memakai `size` wajib, bukan aspect_ratio. */
-const SEEDREAM_SIZE_BY_ASPECT: Record<string, string> = {
+/** Seedream t2i whitelist enum resmi (ByteDance Doubao / Seedream 5.0 Pro). */
+export const SEEDREAM_ALLOWED_SIZES = new Set([
+  "1024x1024",
+  "1152x864",
+  "864x1152",
+  "1424x800",
+  "800x1424",
+  "1248x832",
+  "832x1248",
+  "1568x672",
+  "2048x2048",
+  "2368x1776",
+  "1776x2368",
+  "2816x1584",
+  "1584x2816",
+  "2496x1664",
+  "1664x2496",
+  "3136x1344",
+]);
+
+/** Seedream t2i resolusi 1K per rasio kanonik (semua >= 921.600 px). */
+export const SEEDREAM_1K_BY_ASPECT: Record<string, string> = {
   "1:1": "1024x1024",
+  "9:16": "800x1424",
+  "16:9": "1424x800",
+  "2:3": "832x1248",
+  "3:2": "1248x832",
   "4:3": "1152x864",
   "3:4": "864x1152",
-  "16:9": "1424x800",
-  "9:16": "800x1424",
-  "3:2": "1248x832",
-  "2:3": "832x1248",
-  "5:4": "1152x864",
   "4:5": "864x1152",
+  "5:4": "1152x864",
 };
+
+/** Seedream t2i resolusi 2K per rasio kanonik. */
+export const SEEDREAM_2K_BY_ASPECT: Record<string, string> = {
+  "1:1": "2048x2048",
+  "9:16": "1584x2816",
+  "16:9": "2816x1584",
+  "2:3": "1664x2496",
+  "3:2": "2496x1664",
+  "4:3": "2368x1776",
+  "3:4": "1776x2368",
+  "4:5": "1776x2368",
+  "5:4": "2368x1776",
+};
+
+/** Alias kompatibilitas */
+export const SEEDREAM_SIZE_BY_ASPECT = SEEDREAM_1K_BY_ASPECT;
+
+export function resolveSeedreamSize(
+  aspectRatio?: string,
+  size?: string,
+  tierSize?: string,
+): string {
+  const normalizedTier = tierSize?.toLowerCase();
+  const is2k =
+    normalizedTier === "2k" ||
+    size?.toLowerCase() === "2k" ||
+    Object.values(SEEDREAM_2K_BY_ASPECT).includes(size ?? "");
+  const aspectTable = is2k ? SEEDREAM_2K_BY_ASPECT : SEEDREAM_1K_BY_ASPECT;
+  const mappedByAspect = aspectRatio ? aspectTable[aspectRatio] : undefined;
+
+  // 1. Utamakan resolusi dari aspectRatio kanonik
+  if (mappedByAspect) {
+    return mappedByAspect;
+  }
+
+  // 2. Jika client mengirimkan parameter size kustom, hanya gunakan jika ada di whitelist enum resmi
+  if (size && SEEDREAM_ALLOWED_SIZES.has(size)) {
+    return size;
+  }
+
+  // 3. Fallback ke resolusi default jika ukuran tidak valid atau tidak ada rasio kanonik
+  return is2k ? "2048x2048" : "1024x1024";
+}
 
 function isSeedreamT2i(modelId: string): boolean {
   return modelId.includes("seedream") && modelId.includes("t2i");
@@ -396,7 +460,7 @@ function mapSeedanceAspectRatio(ratio?: string): string {
   }
 
   if (isSeedreamT2i(input.modelId)) {
-    payload.size = size ?? (aspectRatio ? SEEDREAM_SIZE_BY_ASPECT[aspectRatio] : undefined) ?? "1024x1024";
+    payload.size = resolveSeedreamSize(aspectRatio, size, tierSize);
     if (outputFormat) payload.output_format = outputFormat;
     return payload;
   }
