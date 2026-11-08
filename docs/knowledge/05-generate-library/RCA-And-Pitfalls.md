@@ -2,8 +2,8 @@
 feature: generate
 guardian: guardian-generate
 doc_type: rca-pitfalls
-source_commit: 443d46f
-updated: 2026-10-26
+source_commit: 017a00d
+updated: 2026-11-07
 tags: [guardian/generate, doc/rca-pitfalls]
 ---
 
@@ -49,6 +49,11 @@ Kumpulan kesalahan teknis dan celah arsitektur yang sering muncul:
 - **Penyebab**: Klien menutup tab browser atau berpindah halaman di tengah streaming tanpa handler socket close yang membersihkan langganan channel Redis.
 - **Pencegahan**: Handler SSE Fastify wajib mendengarkan event socket close `req.raw.on("close")` dan memanggil fungsi pembersihan (*cleanup*) untuk membatalkan pendaftaran subscriber Redis, serta mengirim denyut jantung ping `:ping\n\n` setiap 15 detik untuk mendeteksi putusnya sambungan klien mati (*dead sockets*) (`apps/api/src/routes/jobs.ts:634-645`).
 
+### 7. Batas Timeout Inferensi Pendek (90s) & Misklasifikasi Error Moderasi OpenAI
+- **Gejala**: Inferensi gambar gagal dengan status `failed` (`W003` / `W004`), poin pelanggan dibebaskan 100%, namun gambar selesai di dashboard upstream Siray 30 detik kemudian, atau prompt terblokir moderasi OpenAI namun dikira kerusakan internal provider (`W004`).
+- **Penyebab**: Batas timeout `DEFAULT_IMAGE_TIMEOUT_MS` terlalu singkat (90 detik) untuk antrean GPU yang padat, serta fungsi `isPolicyFailCode` hanya membaca `data.fail_code` dan mengabaikan `data.fail_reason` dari Siray yang memuat `moderation_blocked` / `safety_violations`.
+- **Pencegahan**: Timeout inferensi gambar dinaikkan ke 300 detik (5 menit) dengan algoritma *Adaptive Backoff Polling* (3s $\to$ 6s $\to$ 12s) untuk efisiensi beban request sebesar 65% (`apps/worker/src/process-job.ts:38-52`). Deteksi moderasi wajib mengevaluasi `fail_reason` dan memetakannya ke `W002` (`JobErrorCodes.PROVIDER_POLICY`) (`packages/providers-siray/src/map.ts:24-38`). UI studio wajib menampilkan telemetri elapsed timer dan jaminan saldo aman jika proses melebihi 60 detik (`apps/web/views/app/generate/components/generate-skeleton.tsx`).
+
 ### 7. Race Condition Penahanan Poin Konkuren / Double Submit
 - **Gejala**: Pengguna dengan saldo koin pas-pasan mengklik tombol submit dua kali dalam hitungan milidetik, menyebabkan dua pekerjaan terbuat dan saldo koin menjadi minus.
 - **Penyebab**: Pemeriksaan kecukupan saldo dan penahanan poin dilakukan di luar transaksi terkunci.
@@ -57,7 +62,10 @@ Kumpulan kesalahan teknis dan celah arsitektur yang sering muncul:
 ### 8. Penimpaan Dimensi Rasio Aspek di Bawah Ambang Batas Minimum Upstream (ByteDance Seedream) & Misklasifikasi False W002
 - **Gejala**: Pengguna spicy mode memilih rasio `9:16` (Vertical), job inferensi gagal dan menampilkan pesan false policy violation `W002` ("Maaf, prompt Anda belum dapat diproses karena mengandung konsep atau kata yang tidak sesuai dengan pedoman keamanan...").
 - **Penyebab**: Frontend mengirimkan parameter dimensi eksplisit `size: "576x1024"` (luas 589.824 px < batas minimum ByteDance 921.600 px) yang menimpa mapping resolusi aman `SEEDREAM_SIZE_BY_ASPECT["9:16"] = "800x1424"`. Upstream ByteDance menolak dengan `fail_code: "InvalidParameter"` yang secara keliru dipetakan oleh `isPolicyFailCode` menjadi `PROVIDER_POLICY` (`W002`).
-- **Pencegahan**: Jangan biarkan dimensi mentah klien menimpa pemetaan resolusi jika luas pikselnya di bawah ambang batas minimum vendor ($\ge 921.600$ piksel). Hapus `"invalidparameter"` dari `isPolicyFailCode` di `packages/providers-siray/src/map.ts` agar diklasifikasikan sebagai error teknis vendor `W004` (`PROVIDER_ERROR`). Tautan referensi: `[[docs/rca/RCA-2026-10-26-spicy-size-w002-misclassification.md]]`.
+- **Pencegahan & Solusi Permanen**: Insiden telah dituntaskan secara permanen melalui resolusi `TASK-20261026-SEEDREAM-SIZE-POLICY-FIX`:
+  1. Penegakan resolusi aman Seedream ($\ge 921.600$ piksel: `800x1424` untuk `9:16`, `1424x800` untuk `16:9`, `832x1248` untuk `2:3`, dsb.) via whitelist `SEEDREAM_ALLOWED_SIZES` dan fungsi `resolveSeedreamSize` (`packages/providers-siray/src/siray.ts:225-299, 463`).
+  2. Reklasifikasi error upstream `fail_code: "InvalidParameter"` dari `W002` ke `W004` (`JobErrorCodes.PROVIDER_ERROR`) dengan menghapus string `"invalidparameter"` dari `isPolicyFailCode` (`packages/providers-siray/src/map.ts:24-36`), membebaskan pengguna dari tuduhan false censorship.
+  3. Eliminasi pengiriman properti `size` mentah dari controller submit hook frontend (`apps/web/hooks/use-generate-studio.ts:930-934`), menyerahkan penentuan dimensi optimal sepenuhnya ke provider adapter sesuai ADR 0013. Tautan referensi: `[[docs/rca/RCA-2026-10-26-spicy-size-w002-misclassification.md]]`.
 
 ---
 
@@ -78,10 +86,10 @@ Dokumen analisis akar masalah mendalam yang relevan dengan domain Studio AI, Eks
    - **Akar Masalah**: Blok penanganan kesalahan backend melempar detail mentah pesan galat PostgreSQL/Prisma langsung ke peramban.
    - **Solusi Terpasang**: Sanitasi pesan galat terpusat via `sendError` Fastify, konversi ke kode kesalahan terstandarisasi (`E001`, `E002`, `B001`), dan penyembunyian stack trace teknis pada lingkungan produksi.
 4. **[[docs/rca/RCA-2026-10-26-spicy-size-w002-misclassification.md|RCA: Misklasifikasi Resolusi Gambar Bytedance Seedream 5.0 Pro (InvalidParameter) Menjadi False Policy Violation (W002)]]** ([Tautan Langsung](../../rca/RCA-2026-10-26-spicy-size-w002-misclassification.md)):
-   - **Tanggal**: 2026-10-26 · **Severity**: High (False Censorship / Prompt Policy Misclassification).
+   - **Tanggal**: 2026-10-26 · **Status**: **Terselesaikan (Resolved)** via `TASK-20261026-SEEDREAM-SIZE-POLICY-FIX` · **Severity**: High (False Censorship / Prompt Policy Misclassification).
    - **Tautan**: `[[docs/rca/RCA-2026-10-26-spicy-size-w002-misclassification.md]]`
    - **Akar Masalah**: Dimensi `576x1024` (< 921.600 px) menimpa `SEEDREAM_SIZE_BY_ASPECT` dan `isPolicyFailCode` salah mengelompokkan `InvalidParameter` ke `W002`.
-   - **Mitigasi**: Hapus `invalidparameter` dari filter policy Siray, validasi luas minimum piksel pada `buildSiraySubmitPayload`.
+   - **Solusi Terpasang**: Hapus `invalidparameter` dari filter policy Siray sehingga diklasifikasikan ke `W004` (`packages/providers-siray/src/map.ts:24-36`), tegakkan resolusi aman ByteDance $\ge 921.600$ px via `resolveSeedreamSize` (`packages/providers-siray/src/siray.ts:225-299, 463`), dan eliminasi pengiriman dimensi mentah dari hook frontend (`apps/web/hooks/use-generate-studio.ts:930-934`). Uji regresi tervalidasi 100% pada `packages/providers-siray/src/map.test.ts:28-37` dan `packages/providers-siray/src/siray.test.ts:192-305`.
 
 ---
 

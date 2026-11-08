@@ -2,8 +2,8 @@
 feature: generate
 guardian: guardian-generate
 doc_type: capabilities
-source_commit: eae82a6
-updated: 2026-10-30
+source_commit: 017a00d
+updated: 2026-11-07
 tags: [guardian/generate, doc/capabilities]
 ---
 
@@ -22,7 +22,7 @@ Domain `guardian-generate` memiliki kewenangan penuh untuk:
 3. **Pengelolaan Katalog Model Abstrak Kanonik**: Menerjemahkan dan mengekspos identifier model kanonik publik (`t2i-standard`, `t2i-spicy`, `video-standard`, `video-spicy`, `image-upscale`, `image-inpaint`) pada endpoint browser (`GET /customer/models`) tanpa mengekspos nama teknis vendor upstream (`apps/api/src/jobs/catalog.ts:111-132`, `apps/api/src/jobs/catalog.ts:220-265`).
 4. **Siaran Progres Realtime Server-Sent Events (SSE)**: Menyiarkan transisi progres inferensi (0–100%) dan pengiriman metadata output biner langsung ke peramban klien tanpa polling, didukung denyut jantung ping berkala 15 detik (`apps/api/src/routes/jobs.ts:533-648`).
 5. **Orkestrasi Jeda Peredam Antargenerasi (Cooldown Lifecycle)**: Menerapkan masa jeda tunggu (*cooldown*) setelah inferensi dinyatakan berhasil (`succeeded`), membaca durasi dinamis dari `AppSetting` (`generate_cooldown_seconds`), serta menjamin bahwa pekerjaan yang gagal (`failed`) **bebas dari cooldown** (`apps/worker/src/process-job.ts:393-396`, `apps/worker/src/store.ts:142-146`).
-6. **Penegakan Kamus Aspek Rasio Kanonik**: Memetakan rasio aspek pilihan pengguna (`2:3`, `3:2`, `1:1`, `9:16`, `16:9`) ke dimensi target model provider tanpa pernah melakukan fallback ke 1:1 saat orientasi non-square dipilih (`apps/web/lib/aspect-ratio.ts:13-83`, `apps/worker/src/aspect-ratio.ts:1-48`, `AGENTS.md:105`).
+6. **Penegakan Kamus Aspek Rasio Kanonik & Resolusi Aman Upstream**: Memetakan rasio aspek pilihan pengguna (`2:3`, `3:2`, `1:1`, `9:16`, `16:9`) ke dimensi target model provider tanpa pernah melakukan fallback ke 1:1 saat orientasi non-square dipilih (`apps/web/lib/aspect-ratio.ts:13-83`, `apps/worker/src/aspect-ratio.ts:1-48`, `AGENTS.md:105`). Khusus model ByteDance Seedream 5.0 Pro (`t2i-spicy`), penegakan resolusi aman ambang batas minimum ($\ge 921.600$ piksel) dijamin via `resolveSeedreamSize` (`packages/providers-siray/src/siray.ts:225-299, 463`) yang memetakan `9:16` $\to$ `800x1424` ($1.139.200\text{ px}$) dan `16:9` $\to$ `1424x800` ($1.139.200\text{ px}$), serta mendukung tier 2K (`1584x2816` / `2816x1584`) dan validasi whitelist enum `SEEDREAM_ALLOWED_SIZES`.
 7. **Penerimaan Unggahan Gambar Referensi & Soft Delete**: Menerima stream multipart gambar referensi hingga 5 MB, mengompresi bita ke format WebP berkualitas 82% secara otomatis, menyimpan aset privat, dan mendukung soft delete berkas (`apps/api/src/routes/uploads.ts:132-253`, `apps/api/src/uploads/service.ts:100-487`, `packages/core/src/config/upload.config.ts:6-36`).
 8. **Penyajian Galeri Media Terpadu (Unified Library)**: Menampilkan gabungan hasil inferensi AI yang berhasil dan berkas unggahan pengguna dengan paginasi server-side (default 20 item/halaman) sesuai standar ADR 0018 (`apps/api/src/jobs/service.ts:258-450`, `apps/web/hooks/use-library.ts:80-120`).
 9. **Manajemen Fitur Bantuan AI (Magic Prompt & Chat)**: Meningkatkan mutu prompt teks visual melalui engine Kelontong dan memfasilitasi percakapan teks asisten AI dengan riwayat sesi percakapan (`apps/api/src/chat/magic-prompt.ts:25-73`, `apps/api/src/chat/chat-service.ts:27-120`).
@@ -106,9 +106,9 @@ Daftar kode kesalahan terstandarisasi yang diterbitkan oleh domain Studio AI, Ek
 | Kode | Identifier | Deskripsi / Penyebab | Rujukan Bukti |
 |---|---|---|---|
 | `W001` | `PROVIDER_NOT_CONFIGURED` | Kunci API atau konfigurasi adapter provider AI belum terpasang | `packages/core/src/errors.ts:57` & `apps/worker/src/failure-source.ts:15-30` |
-| `W002` | `PROVIDER_POLICY` | Prompt atau input ditolak oleh penyaring keamanan (*content policy*) provider | `packages/core/src/errors.ts:58` & `apps/worker/src/failure-source.ts:32-45` |
+| `W002` | `PROVIDER_POLICY` | Prompt atau input ditolak oleh penyaring keamanan (*content policy*) provider sejati (kesalahan parameter teknis seperti `InvalidParameter` wajib dialihkan ke `W004`) | `packages/core/src/errors.ts:58`, `packages/providers-siray/src/map.ts:24-36` & `apps/worker/src/failure-source.ts:32-45` |
 | `W003` | `PROVIDER_TIMEOUT` | Waktu komputasi inferensi melampaui batas batas waktu maksimal yang ditentukan | `packages/core/src/errors.ts:59` & `apps/worker/src/process-job.ts:380-410` |
-| `W004` | `PROVIDER_ERROR` | Provider pihak ketiga mengembalikan respons galat komputasi (*unhandled error*) | `packages/core/src/errors.ts:60` & `apps/worker/src/failure-source.ts:48-65` |
+| `W004` | `PROVIDER_ERROR` | Provider pihak ketiga mengembalikan respons galat komputasi (*unhandled error*) atau penolakan parameter teknis (`InvalidParameter`) | `packages/core/src/errors.ts:60`, `packages/providers-siray/src/map.ts:33-36` & `apps/worker/src/failure-source.ts:48-65` |
 | `W005` | `PROVIDER_UNAVAILABLE` | Server penyedia pihak ketiga sedang down atau mengalami kelebihan beban | `packages/core/src/errors.ts:61` & `apps/worker/src/failure-source.ts:66-78` |
 | `W006` | `OUTPUT_COPY_FAILED` | Gagal mengunduh bita hasil inferensi atau gagal menyimpan ke Object Storage | `packages/core/src/errors.ts:62` & `apps/worker/src/process-job.ts:388` |
 | `W007` | `CIRCUIT_BREAKER_OPEN` | Pemutus sirkuit (*circuit breaker*) aktif memblokir pengiriman akibat lonjakan kegagalan beruntun | `packages/core/src/errors.ts:63` & `apps/worker/src/failure-source.ts:80-90` |
