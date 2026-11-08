@@ -763,6 +763,8 @@ export function useGenerateStudio(props?: {
 
         if (data.status === "succeeded") {
           completedJobIdsRef.current.add(data.id);
+          setPrompt("");
+          setSelectedRefs([]);
           if (hasLiveOutput(data.output)) {
             setLastGeneratedJob(data);
           }
