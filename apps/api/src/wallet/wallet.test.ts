@@ -3,14 +3,17 @@ import assert from "node:assert/strict";
 import { ErrorCodes, type PaymentGatewayPort } from "@ai-gen-free/core";
 import { prisma } from "@ai-gen-free/db";
 import {
+  autoExpireInvoices,
   cancelInvoiceForUser,
   cancelInvoiceForAdmin,
   createInvoice,
   isOnlinePaymentMethod,
   resolveInvoiceStatusLabel,
+  setWalletRedis,
   listPackages,
   listStaticPackages,
 } from "./service.js";
+import { initiatePayment } from "./payment.js";
 import { AuthError } from "../auth/service.js";
 import { createMidtransPaymentGateway, resolveMidtransEnvConfig } from "./midtrans-factory.js";
 import { createXenditPaymentGateway } from "./xendit-factory.js";
@@ -491,5 +494,99 @@ test("createInvoice: assigns 10-minute gatewayExpiredAt for online invoices base
     prisma.invoice.create = origInvoiceCreate;
   }
 });
+
+test("autoExpireInvoices: publishes SSE invoice_updated for each newly expired invoice", async () => {
+  const published: Array<{ channel: string; message: string }> = [];
+  setWalletRedis({
+    publish: async (channel: string, message: string) => {
+      published.push({ channel, message });
+      return 1;
+    },
+  } as any);
+
+  const origFindMany = prisma.invoice.findMany;
+  const origUpdateMany = prisma.invoice.updateMany;
+  const origAppSetting = prisma.appSetting.findUnique;
+
+  (prisma.appSetting as any).findUnique = async () => ({
+    key: "payment_settings",
+    value: { manualPaymentEnabled: false, activeOnlineGateway: "doku", manualExpiryMinutes: 60, onlineExpiryMinutes: 10 },
+  });
+  (prisma.invoice as any).findMany = async () => [
+    {
+      id: "cmwetj6af000yr30z8vmlwm69",
+      userId: "user_doku_1",
+      uniqueCode: "INV-49B6CA5D",
+      status: "unpaid",
+      amountIdr: 49000,
+      points: 500,
+      paymentMethod: "doku",
+      paymentGateway: "doku",
+      gatewayExpiredAt: new Date(Date.now() - 5_000),
+    },
+  ];
+  (prisma.invoice as any).updateMany = async () => ({ count: 1 });
+
+  try {
+    const res = await autoExpireInvoices();
+    assert.equal(res.count, 1);
+    assert.equal(published.length, 2);
+    assert.ok(published.some((p) => p.channel === "invoice-events:user_doku_1"));
+    assert.ok(published.some((p) => p.channel === "invoice-events:all"));
+    const payload = JSON.parse(published[0].message);
+    assert.equal(payload.type, "invoice_updated");
+    assert.equal(payload.uniqueCode, "INV-49B6CA5D");
+    assert.equal(payload.status, "expired");
+  } finally {
+    setWalletRedis(null);
+    prisma.invoice.findMany = origFindMany;
+    prisma.invoice.updateMany = origUpdateMany;
+    prisma.appSetting.findUnique = origAppSetting;
+  }
+});
+
+test("initiatePayment: rejects with INVOICE_NOT_PAYABLE and marks expired if gatewayExpiredAt has passed", async () => {
+  const origFindFirst = prisma.invoice.findFirst;
+  const origUpdate = prisma.invoice.update;
+  let updatedStatus: string | null = null;
+
+  (prisma.invoice as any).findFirst = async () => ({
+    id: "inv_exp_10m",
+    userId: "user_1",
+    uniqueCode: "INV-49B6CA5D",
+    amountIdr: 49000,
+    points: 500,
+    status: "unpaid",
+    paymentMethod: "doku",
+    paymentGateway: "doku",
+    gatewayPaymentUrl: "https://checkout.doku.com/checkout-link-v2/old",
+    gatewayExpiredAt: new Date(Date.now() - 10_000),
+    createdAt: new Date(Date.now() - 11 * 60 * 1000),
+    user: { email: "test@gmail.com", displayName: "Test", phoneNumber: null },
+  });
+  (prisma.invoice as any).update = async ({ data }: any) => {
+    updatedStatus = data.status;
+    return { id: "inv_exp_10m", userId: "user_1", uniqueCode: "INV-49B6CA5D", status: data.status };
+  };
+
+  try {
+    await assert.rejects(
+      () =>
+        initiatePayment(
+          { paymentGateway: { provider: "doku" } as any, callbackBaseUrl: "http://localhost:3000" },
+          { userId: "user_1", invoiceId: "inv_exp_10m" },
+        ),
+      (err: any) => {
+        assert.equal(err.code, ErrorCodes.INVOICE_NOT_PAYABLE);
+        return true;
+      },
+    );
+    assert.equal(updatedStatus, "expired");
+  } finally {
+    prisma.invoice.findFirst = origFindFirst;
+    prisma.invoice.update = origUpdate;
+  }
+});
+
 
 

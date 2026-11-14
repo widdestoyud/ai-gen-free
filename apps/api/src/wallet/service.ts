@@ -282,16 +282,47 @@ export async function autoExpireInvoices(): Promise<{ count: number }> {
     }
   }
 
+  const expireWhere: Prisma.InvoiceWhereInput = {
+    status: "unpaid",
+    OR: [
+      { gatewayExpiredAt: { lte: now } },
+      { gatewayExpiredAt: null, createdAt: { lte: manualCutoff } },
+    ],
+  };
+
+  const expiredCandidates = await prisma.invoice.findMany({
+    where: expireWhere,
+    select: {
+      id: true,
+      userId: true,
+      uniqueCode: true,
+      points: true,
+      amountIdr: true,
+      reviewNote: true,
+      paidAt: true,
+      proofSubmittedAt: true,
+    },
+  });
+
+  if (expiredCandidates.length === 0) {
+    return { count: 0 };
+  }
+
   const result = await prisma.invoice.updateMany({
     where: {
+      id: { in: expiredCandidates.map((c) => c.id) },
       status: "unpaid",
-      OR: [
-        { gatewayExpiredAt: { lte: now } },
-        { gatewayExpiredAt: null, createdAt: { lte: manualCutoff } },
-      ],
     },
     data: { status: "expired" },
   });
+
+  for (const inv of expiredCandidates) {
+    void publishInvoiceEvent({
+      ...inv,
+      status: "expired",
+    });
+  }
+
   return { count: result.count };
 }
 

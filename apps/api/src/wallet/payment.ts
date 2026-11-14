@@ -10,6 +10,7 @@ import { refreshWalletCache } from "@ai-gen-free/wallet";
 import { AuthError } from "../auth/service.js";
 import { recordUserActivity } from "../activity/service.js";
 import { publishInvoiceEvent } from "./service.js";
+import { recordOrderTelemetry } from "./telemetry.js";
 
 function asInt(value: Prisma.Decimal | number): number {
   return typeof value === "number" ? value : Number(value);
@@ -62,17 +63,18 @@ export async function initiatePayment(
 
   // Cek apakah invoice sudah kedaluwarsa
   const now = new Date();
+  const INVOICE_LIFETIME_MS = 60 * 60 * 1000;
   const isExpired =
     invoice.status === "expired" ||
-    (invoice.gatewayExpiredAt && invoice.gatewayExpiredAt < now) ||
-    (!invoice.gatewayExpiredAt && now.getTime() - invoice.createdAt.getTime() > 60 * 60 * 1000);
+    (invoice.gatewayExpiredAt ? new Date(invoice.gatewayExpiredAt) <= now : now.getTime() - invoice.createdAt.getTime() > INVOICE_LIFETIME_MS);
 
   if (isExpired) {
     if (invoice.status !== "expired") {
-      await prisma.invoice.update({
+      const updatedExpired = await prisma.invoice.update({
         where: { id: invoice.id },
         data: { status: "expired" },
       });
+      void publishInvoiceEvent(updatedExpired);
     }
     throw new AuthError(
       ErrorCodes.INVOICE_NOT_PAYABLE,
@@ -98,8 +100,19 @@ export async function initiatePayment(
 
   // Create payment session via Payment Gateway
   const orderHistoryUrl = `${deps.callbackBaseUrl}/app/order`;
-  const successRedirectUrl = process.env.PAYMENT_SUCCESS_URL || `${deps.callbackBaseUrl}/payment/success?invoice=${invoice.id}`;
-  const failureRedirectUrl = process.env.PAYMENT_FAILED_URL || `${deps.callbackBaseUrl}/payment/failed?invoice=${invoice.id}`;
+  const buildSuccessUrl = (base?: string) => {
+    const raw = base || `${deps.callbackBaseUrl}/app/order/success`;
+    const sep = raw.includes("?") ? "&" : "?";
+    return raw.includes("invoice=") ? raw : `${raw}${sep}invoice=${invoice.id}`;
+  };
+  const buildFailureUrl = (base?: string) => {
+    const raw = base || `${deps.callbackBaseUrl}/payment/failed`;
+    const sep = raw.includes("?") ? "&" : "?";
+    return raw.includes("invoice=") ? raw : `${raw}${sep}invoice=${invoice.id}`;
+  };
+
+  const successRedirectUrl = buildSuccessUrl(process.env.PAYMENT_SUCCESS_URL);
+  const failureRedirectUrl = buildFailureUrl(process.env.PAYMENT_FAILED_URL);
   const expiredRedirectUrl = `${deps.callbackBaseUrl}/payment/expired?invoice=${invoice.id}`;
   const cancelRedirectUrl = orderHistoryUrl;
 
@@ -140,17 +153,19 @@ export async function initiatePayment(
         ? "dana"
         : deps.paymentGateway.provider;
 
-  await prisma.invoice.update({
+  const updatedInvoice = await prisma.invoice.update({
     where: { id: invoice.id },
     data: {
       paymentMethod: providerKey,
       paymentGateway: deps.paymentGateway.provider,
       gatewayToken: result.tokenId,
-      gatewaySessionId: result.sessionId,
+      gatewaySessionId: result.requestId || result.sessionId,
       gatewayPaymentUrl: result.paymentUrl,
       gatewayExpiredAt: result.expiredDate,
     },
   });
+
+  void publishInvoiceEvent(updatedInvoice);
 
   await prisma.auditLog.create({
     data: {
@@ -241,6 +256,15 @@ export async function processPaymentNotification(
   }
 
   if (status === "FAILED") {
+    // Jika invoice sudah dibatalkan oleh pengguna / admin, jangan ubah status menjadi rejected
+    if (invoice.status === "canceled") {
+      return {
+        invoiceId: invoice.id,
+        status: "canceled",
+        message: "Invoice sudah dibatalkan sebelumnya",
+      };
+    }
+
     // Mark as rejected (bisa retry dengan payment baru)
     const updated = await prisma.invoice.update({
       where: { id: invoice.id },
@@ -316,7 +340,7 @@ async function processSuccessfulPayment(
 
       // Update invoice to paid
       const moved = await tx.invoice.updateMany({
-        where: { id: invoiceId, status: { in: ["unpaid", "awaiting_review", "rejected"] } },
+        where: { id: invoiceId, status: { in: ["unpaid", "awaiting_review", "rejected", "expired", "canceled"] } },
         data: {
           status: "paid",
           paidAt: new Date(),
@@ -389,6 +413,25 @@ async function processSuccessfulPayment(
         },
       });
       void publishInvoiceEvent(paid.invoice);
+
+      const providerName = meta.provider || paid.invoice.paymentGateway || "payment";
+      recordOrderTelemetry({
+        service: providerName,
+        event: `${providerName}.payment_completed`,
+        message: `[${providerName.toUpperCase()}] Pembayaran lunas untuk Invoice ${paid.invoice.uniqueCode} (+${points} poin dikreditkan)`,
+        userId,
+        invoiceId,
+        uniqueCode: paid.invoice.uniqueCode,
+        context: {
+          invoiceId,
+          uniqueCode: paid.invoice.uniqueCode,
+          points,
+          amountIdr: meta.amount,
+          provider: meta.provider,
+          paymentChannel: meta.paymentChannel,
+          paymentMethod: meta.paymentMethod,
+        },
+      });
     }
 
     return {
@@ -485,13 +528,16 @@ export async function checkPaymentStatus(
     };
   }
 
-  if (result.status === "EXPIRED") {
-    // Update invoice jika expired di Gateway
+  const isPastGatewayExpiry = Boolean(invoice.gatewayExpiredAt && new Date(invoice.gatewayExpiredAt) <= new Date());
+
+  if (result.status === "EXPIRED" || (result.status !== "SUCCESS" && isPastGatewayExpiry)) {
+    // Update invoice jika expired di Gateway atau waktu gatewayExpiredAt terlampaui
     if (invoice.status === "unpaid") {
-      await prisma.invoice.update({
+      const updated = await prisma.invoice.update({
         where: { id: invoice.id },
         data: { status: "expired" },
       });
+      void publishInvoiceEvent(updated);
     }
 
     return {
