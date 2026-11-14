@@ -27,6 +27,7 @@ import { requestJson } from "@/lib/api";
 import { formatDateId, formatIdr } from "@/lib/format";
 import type { AdminInvoiceItem, PaginationMeta } from "@/app/admin/page";
 import { AppIcon } from "@/components/app-icon";
+import { resolvePaymentMethodPresentation } from "@/lib/payment-method-display";
 import classes from "./admin-inbox.module.css";
 
 export function AdminInbox({
@@ -565,10 +566,11 @@ export function AdminInbox({
             const isExpired = item.status === "expired";
             const isUnpaid = item.status === "unpaid";
 
-            const isMidtrans = item.paymentMethod === "midtrans";
+            const paymentMeta = resolvePaymentMethodPresentation(item);
             const hasGatewayExpiry = Boolean(item.gatewayExpiredAt);
             const isGatewayExpired =
               hasGatewayExpiry && new Date(item.gatewayExpiredAt!) < new Date();
+            const effectiveExpired = isExpired || (isUnpaid && isGatewayExpired);
 
             const isChecking = checkingInvoiceId === item.invoiceId;
 
@@ -594,9 +596,9 @@ export function AdminInbox({
                       <Badge
                         size="xs"
                         variant="light"
-                        color={isMidtrans ? "blue" : "gray"}
+                        color={paymentMeta.badgeColor}
                       >
-                        {isMidtrans ? "Midtrans" : "Manual Transfer"}
+                        {paymentMeta.badgeLabel}
                       </Badge>
                     </Group>
                     {item.gatewayPaymentChannel && (
@@ -615,7 +617,7 @@ export function AdminInbox({
                       <Text size="xs" suppressHydrationWarning>
                         {item.createdAt ? formatDateId(item.createdAt) : "-"}
                       </Text>
-                      {isMidtrans && item.gatewayExpiredAt && isUnpaid && (
+                      {paymentMeta.isOnlineGateway && item.gatewayExpiredAt && isUnpaid && (
                         <Text
                           size="xs"
                           c={isGatewayExpired ? "red" : "dimmed"}
@@ -683,7 +685,7 @@ export function AdminInbox({
                       </Button>
                     )}
 
-                    {isUnpaid && isMidtrans && !isExpired && (
+                    {isUnpaid && paymentMeta.canCheckGateway && !effectiveExpired && (
                       <Button
                         size="xs"
                         variant="default"
@@ -698,7 +700,7 @@ export function AdminInbox({
                       </Button>
                     )}
 
-                    {(isUnpaid || isAwaiting || isRejected) && !isExpired && (
+                    {(isUnpaid || isAwaiting || isRejected) && !effectiveExpired && (
                       <Button
                         size="xs"
                         variant="subtle"
@@ -725,7 +727,12 @@ export function AdminInbox({
             const isExpired = item.status === "expired";
             const isUnpaid = item.status === "unpaid";
 
-            const isMidtrans = item.paymentMethod === "midtrans";
+            const paymentMeta = resolvePaymentMethodPresentation(item);
+            const hasGatewayExpiry = Boolean(item.gatewayExpiredAt);
+            const isGatewayExpired =
+              hasGatewayExpiry && new Date(item.gatewayExpiredAt!) < new Date();
+            const effectiveExpired = isExpired || (isUnpaid && isGatewayExpired);
+
             const isChecking = checkingInvoiceId === item.invoiceId;
 
             return (
@@ -812,8 +819,8 @@ export function AdminInbox({
                     </Text>
                   </div>
                   <div style={{ textAlign: "right" }}>
-                    <Badge size="xs" variant="light" color={isMidtrans ? "blue" : "gray"}>
-                      {isMidtrans ? "Midtrans" : "Manual Transfer"}
+                    <Badge size="xs" variant="light" color={paymentMeta.badgeColor}>
+                      {paymentMeta.badgeLabel}
                     </Badge>
                     <Text size="xs" c="dimmed" suppressHydrationWarning mt={2}>
                       {activeTab === "kurasi" && item.proofSubmittedAt
@@ -822,6 +829,17 @@ export function AdminInbox({
                           ? formatDateId(item.createdAt)
                           : "-"}
                     </Text>
+                    {paymentMeta.isOnlineGateway && item.gatewayExpiredAt && isUnpaid && (
+                      <Text
+                        size="xs"
+                        c={isGatewayExpired ? "red" : "dimmed"}
+                        suppressHydrationWarning
+                      >
+                        {isGatewayExpired
+                          ? "Sesi kedaluwarsa"
+                          : `Sesi s/d: ${formatDateId(item.gatewayExpiredAt)}`}
+                      </Text>
+                    )}
                   </div>
                 </div>
 
@@ -845,7 +863,7 @@ export function AdminInbox({
                     </Button>
                   )}
 
-                  {isUnpaid && isMidtrans && !isExpired && (
+                  {isUnpaid && paymentMeta.canCheckGateway && !effectiveExpired && (
                     <Button
                       size="xs"
                       variant="default"
@@ -860,7 +878,7 @@ export function AdminInbox({
                     </Button>
                   )}
 
-                  {(isUnpaid || isAwaiting || isRejected) && !isExpired && (
+                  {(isUnpaid || isAwaiting || isRejected) && !effectiveExpired && (
                     <Button
                       size="xs"
                       variant="subtle"
