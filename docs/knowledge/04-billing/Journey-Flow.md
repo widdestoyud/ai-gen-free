@@ -150,7 +150,7 @@ sequenceDiagram
 
 ## Journey 3: Invoice Expire Otomatis (Decoupled GET & Write Transaction)
 
-Alur ketika tagihan berstatus `unpaid` melewati batas waktu toleransi pembayaran online (`gatewayExpiredAt`) atau transfer manual (24 jam sejak dibuat). Sistem mengeksekusi pembaruan status kedaluwarsa secara terisolasi tanpa membebani latensi kueri pembacaan pelanggan, baik melalui penjadwal latar belakang (*background scheduler*) maupun pemicu berkala (*lazy cooldown trigger*).
+Alur ketika tagihan berstatus `unpaid` melewati batas waktu toleransi pembayaran online (`gatewayExpiredAt`, default 10 menit via `onlineExpiryMinutes`) atau transfer manual (`manualExpiryMinutes`, default 60 menit sejak dibuat). Sistem mengeksekusi pembaruan status kedaluwarsa secara terisolasi tanpa membebani latensi kueri pembacaan pelanggan, baik melalui penjadwal latar belakang (*background scheduler*) maupun pemicu berkala (*lazy cooldown trigger*), serta menyiarkan `publishInvoiceEvent` ke kanal SSE.
 
 ### Diagram Alur Interaksi (Journey 3)
 
@@ -188,8 +188,8 @@ sequenceDiagram
 |---|---|---|---|
 | 1 | Scheduler Initialization | `apps/api/src/wallet/service.ts:207-234` | Fungsi `startInvoiceExpirationScheduler` dipanggil saat server aktif, memasang interval timer unref setiap 60 detik. |
 | 2 | Initial Sweep Sweep | `apps/api/src/wallet/service.ts:212-221` | Scheduler melakukan sapuan awal non-blocking saat inisialisasi tanpa menghentikan proses boot Fastify. |
-| 3 | Query Condition Matching | `apps/api/src/wallet/service.ts:170-184` | Menemukan invoice `unpaid` dengan kondisi `gatewayExpiredAt <= now` atau metode manual tanpa batas gateway yang berumur `createdAt <= now - 24 jam`. |
-| 4 | Bulk Expire Mutation | `apps/api/src/wallet/service.ts:174-183` | Eksekusi `prisma.invoice.updateMany` mengubah status target menjadi `expired` dalam satu operasi atomik database. |
+| 3 | Query Condition Matching | `apps/api/src/wallet/service.ts:248-265` | Menemukan invoice `unpaid` dengan kondisi `gatewayExpiredAt <= now` atau metode manual yang berumur `createdAt <= now - manualExpiryMinutes` (default 60 menit dari payment_settings). |
+| 4 | Bulk Expire Mutation & SSE Broadcast | `apps/api/src/wallet/service.ts:285-300` | Eksekusi `prisma.invoice.updateMany` mengubah status target menjadi `expired` dalam satu operasi atomik database dan mem-publish `invoice_updated` via `publishInvoiceEvent`. |
 | 5 | Lazy Cooldown Check | `apps/api/src/wallet/service.ts:186-195` | `triggerLazyAutoExpire` memeriksa apakah panggilan sebelumnya kurang dari 30.000 ms (`LAZY_EXPIRE_COOLDOWN_MS`) guna mencegah storm DB. |
 | 6 | Non-Blocking Delegation | `apps/api/src/wallet/service.ts:192-194` | Delegasi penanganan kedaluwarsa ke giliran event loop berikutnya via `setImmediate`, menjamin endpoint pemanggil langsung merespons. |
 | 7 | Decoupled Query Slicing | `apps/api/src/wallet/service.ts:258-276` | Kueri baca admin menyertakan kondisi virtual `expiredCondition` pada filter database, menghindari keharusan write tx saat kueri GET. |

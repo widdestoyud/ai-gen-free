@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { AppError, ErrorCodes } from "@ai-gen-free/core";
 import {
   asCooldownSeconds,
+  AVAILABLE_ONLINE_GATEWAYS,
   DEFAULT_FALLBACK_MODELS,
   DEFAULT_GENERATION_MODELS_KEY,
   GENERATE_COOLDOWN_DEFAULT,
@@ -92,4 +93,9 @@ test("DEFAULT_FALLBACK_MODELS contains valid models for all modes", () => {
   assert.equal(DEFAULT_FALLBACK_MODELS.normalVideoModelId, "bytedance/seedance-2.5-i2v");
   assert.equal(DEFAULT_FALLBACK_MODELS.spicyVideoModelId, "bytedance/seedance-2.0-i2v-spicy");
 });
+
+test("AVAILABLE_ONLINE_GATEWAYS includes doku and dana alongside xendit and midtrans", () => {
+  assert.deepEqual(AVAILABLE_ONLINE_GATEWAYS, ["xendit", "midtrans", "doku", "dana"]);
+});
+
 

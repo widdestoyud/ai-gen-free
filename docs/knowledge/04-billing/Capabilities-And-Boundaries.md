@@ -39,9 +39,9 @@ Hal-hal yang secara sah menjadi wewenang dan kapabilitas domain Dompet Koin & Le
    - Melayani pembatalan tagihan oleh operator admin `POST /admin/invoices/:id/cancel` (`apps/api/src/routes/wallet.ts:446-456`, `apps/api/src/wallet/service.ts:680-716`).
    - Menolak pembatalan pada tagihan yang telah lunas (`paid`) atau kedaluwarsa (`expired`).
 6. **Otomatisasi Kedaluwarsa Tagihan (Auto-Expire Decoupling)**:
-   - Menjalankan penandaan kedaluwarsa massal pada tagihan `unpaid` yang melewati `gatewayExpiredAt` atau batas 24 jam transfer manual via `autoExpireInvoices` (`apps/api/src/wallet/service.ts:170-184`).
-   - Menjalankan trigger lazy non-blocking `triggerLazyAutoExpire` (`apps/api/src/wallet/service.ts:189-195`) dengan batas pendinginan 30 detik via `setImmediate`.
-   - Menjalankan scheduler berkala `startInvoiceExpirationScheduler` (`apps/api/src/wallet/service.ts:207-234`) setiap 60 detik secara unref interval.
+   - Menjalankan penandaan kedaluwarsa massal pada tagihan `unpaid` yang melewati `gatewayExpiredAt` (default 10 menit via `onlineExpiryMinutes`) atau batas kedaluwarsa transfer manual via `manualExpiryMinutes` (default 60 menit) via `autoExpireInvoices` (`apps/api/src/wallet/service.ts:248-296`), serta menyiarkan perubahan via `publishInvoiceEvent` SSE.
+   - Menjalankan trigger lazy non-blocking `triggerLazyAutoExpire` (`apps/api/src/wallet/service.ts:301-308`) dengan batas pendinginan 30 detik via `setImmediate`.
+   - Menjalankan scheduler berkala `startInvoiceExpirationScheduler` (`apps/api/src/wallet/service.ts:320-347`) setiap 60 detik secara unref interval.
 7. **Kurasi Bukti Pembayaran Manual oleh Administrator**:
    - Menyajikan metrik antrean kurasi `GET /admin/notifications` (`apps/api/src/routes/wallet.ts:358-362`, `apps/api/src/wallet/service.ts:349-403`).
    - Menyajikan metadata bukti bayar `GET /admin/invoices/:id/proof` (`apps/api/src/routes/wallet.ts:397-406`, `apps/api/src/wallet/service.ts:487-498`) dan stream berkas privat inline `GET /admin/invoices/:id/file` (`apps/api/src/routes/wallet.ts:408-421`, `apps/api/src/wallet/service.ts:500-510`).
