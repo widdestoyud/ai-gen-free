@@ -247,7 +247,7 @@ export async function listInvoicesForUser(userId: string, opts?: { page?: number
 
 export async function autoExpireInvoices(): Promise<{ count: number }> {
   const now = new Date();
-  const manualCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  const manualCutoff = new Date(now.getTime() - 60 * 60 * 1000);
 
   // Sync recent unpaid gateway invoices before marking expired
   if (activeGatewayRegistry) {
@@ -392,7 +392,7 @@ export async function listAdminInvoices(opts?: {
   const sortBy = opts?.sortBy ?? "createdAt";
 
   const now = new Date();
-  const manualCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  const manualCutoff = new Date(now.getTime() - 60 * 60 * 1000);
 
   const andConditions: Prisma.InvoiceWhereInput[] = [];
   const status = opts?.status?.toLowerCase().trim();
@@ -491,7 +491,7 @@ export async function listAdminInvoices(opts?: {
 
 export async function listNotifications() {
   const now = new Date();
-  const manualCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  const manualCutoff = new Date(now.getTime() - 60 * 60 * 1000);
   const whereReview: Prisma.InvoiceWhereInput = { status: "awaiting_review" };
   const whereOpen: Prisma.InvoiceWhereInput = {
     status: "unpaid",
@@ -570,8 +570,8 @@ export async function submitProof(opts: {
   const isExpired =
     invoice.status === "expired" ||
     (invoice.gatewayExpiredAt && invoice.gatewayExpiredAt < now) ||
-    (!invoice.gatewayExpiredAt && invoice.status !== "rejected" && now.getTime() - invoice.createdAt.getTime() > 24 * 60 * 60 * 1000) ||
-    (!invoice.gatewayExpiredAt && invoice.status === "rejected" && invoice.reviewedAt && now.getTime() - invoice.reviewedAt.getTime() > 24 * 60 * 60 * 1000);
+    (!invoice.gatewayExpiredAt && invoice.status !== "rejected" && now.getTime() - invoice.createdAt.getTime() > 60 * 60 * 1000) ||
+    (!invoice.gatewayExpiredAt && invoice.status === "rejected" && invoice.reviewedAt && now.getTime() - invoice.reviewedAt.getTime() > 60 * 60 * 1000);
 
   if (isExpired) {
     if (invoice.status !== "expired") {

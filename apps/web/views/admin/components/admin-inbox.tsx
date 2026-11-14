@@ -286,7 +286,7 @@ export function AdminInbox({
       }>(`/api/admin/invoices/${invoiceId}/payment-status`);
 
       if (!result.ok) {
-        setError(result.message || `Gagal memeriksa status Midtrans untuk ${uniqueCode}`);
+        setError(result.message || `Gagal memeriksa status gateway untuk ${uniqueCode}`);
         return;
       }
 
