@@ -76,3 +76,54 @@ export function resolvePaymentMethodPresentation(item: {
     canCheckGateway: false,
   };
 }
+
+export function getNextExpiryDelayMs(
+  items: Array<{ status: string; gatewayExpiredAt?: string | null }>,
+  nowMs: number = Date.now(),
+): number | null {
+  let minDiff: number | null = null;
+
+  for (const item of items) {
+    if (item.status !== "unpaid" || !item.gatewayExpiredAt) continue;
+    const expiryTime = new Date(item.gatewayExpiredAt).getTime();
+    if (isNaN(expiryTime)) continue;
+    const diff = expiryTime - nowMs;
+    if (diff > 0) {
+      if (minDiff === null || diff < minDiff) {
+        minDiff = diff;
+      }
+    }
+  }
+
+  return minDiff !== null ? minDiff + 500 : null;
+}
+
+export function formatInvoiceMethodForCsv(inv: {
+  paymentMethod?: string | null;
+  paymentGateway?: string | null;
+  gateway?: { paymentChannel?: string | null; provider?: string | null } | null;
+}): string {
+  const method = (inv.paymentMethod || "").toLowerCase().trim();
+  const gateway = (inv.paymentGateway || inv.gateway?.provider || "").toLowerCase().trim();
+  const channel = inv.gateway?.paymentChannel;
+
+  if (method === "manual" && !gateway) {
+    return "Manual Transfer";
+  }
+
+  const presentation = resolvePaymentMethodPresentation({
+    paymentMethod: inv.paymentMethod,
+    paymentGateway: inv.paymentGateway || inv.gateway?.provider,
+  });
+
+  if (!presentation.isOnlineGateway) {
+    return "Manual Transfer";
+  }
+
+  if (channel && channel.trim().length > 0) {
+    return `${presentation.badgeLabel} (${channel.trim()})`;
+  }
+
+  return presentation.badgeLabel;
+}
+

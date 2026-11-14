@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolvePaymentMethodPresentation } from "./payment-method-display.js";
+import {
+  resolvePaymentMethodPresentation,
+  getNextExpiryDelayMs,
+  formatInvoiceMethodForCsv,
+} from "./payment-method-display.js";
 
 test("resolvePaymentMethodPresentation: identifies DOKU, Midtrans, Xendit, DANA, and online gateway invoices", () => {
   const doku = resolvePaymentMethodPresentation({
@@ -41,3 +45,33 @@ test("resolvePaymentMethodPresentation: identifies DOKU, Midtrans, Xendit, DANA,
   assert.equal(manual.badgeColor, "gray");
   assert.equal(manual.canCheckGateway, false);
 });
+
+test("getNextExpiryDelayMs: computes earliest future expiry delay for unpaid invoices", () => {
+  const now = Date.parse("2026-11-13T10:20:00.000Z");
+  const delay = getNextExpiryDelayMs(
+    [
+      { status: "paid", gatewayExpiredAt: "2026-11-13T10:21:00.000Z" },
+      { status: "unpaid", gatewayExpiredAt: "2026-11-13T10:22:54.000Z" },
+      { status: "unpaid", gatewayExpiredAt: "2026-11-13T10:31:59.000Z" },
+    ],
+    now,
+  );
+  assert.equal(delay, 174_500); // 174,000ms + 500ms buffer
+  assert.equal(getNextExpiryDelayMs([{ status: "expired", gatewayExpiredAt: "2026-11-13T10:22:54.000Z" }], now), null);
+});
+
+test("formatInvoiceMethodForCsv: formats online provider when paymentChannel is not yet populated", () => {
+  assert.equal(
+    formatInvoiceMethodForCsv({ paymentMethod: "doku", paymentGateway: "doku", gateway: { paymentChannel: null } }),
+    "DOKU",
+  );
+  assert.equal(
+    formatInvoiceMethodForCsv({ paymentMethod: "doku", paymentGateway: "doku", gateway: { paymentChannel: "VIRTUAL_ACCOUNT_BCA" } }),
+    "DOKU (VIRTUAL_ACCOUNT_BCA)",
+  );
+  assert.equal(
+    formatInvoiceMethodForCsv({ paymentMethod: "manual", paymentGateway: null, gateway: null }),
+    "Manual Transfer",
+  );
+});
+

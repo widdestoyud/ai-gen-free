@@ -27,7 +27,10 @@ import { requestJson } from "@/lib/api";
 import { formatDateId, formatIdr } from "@/lib/format";
 import type { AdminInvoiceItem, PaginationMeta } from "@/app/admin/page";
 import { AppIcon } from "@/components/app-icon";
-import { resolvePaymentMethodPresentation } from "@/lib/payment-method-display";
+import {
+  resolvePaymentMethodPresentation,
+  getNextExpiryDelayMs,
+} from "@/lib/payment-method-display";
 import classes from "./admin-inbox.module.css";
 
 export function AdminInbox({
@@ -126,6 +129,18 @@ export function AdminInbox({
       eventSource?.close();
     };
   }, [router]);
+
+  // Deterministic one-shot timer to refresh when the next active invoice expires
+  useEffect(() => {
+    const delayMs = getNextExpiryDelayMs(allInvoices);
+    if (delayMs === null) return;
+
+    const timer = setTimeout(() => {
+      router.refresh();
+    }, delayMs);
+
+    return () => clearTimeout(timer);
+  }, [allInvoices, router]);
 
   function navigateQuery(overrides: {
     status?: string;

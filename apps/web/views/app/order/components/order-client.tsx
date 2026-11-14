@@ -28,6 +28,7 @@ import { ErrorAlert } from "@/components/error-alert";
 import { SnapPaymentModal } from "@/components/snap-payment-modal";
 import { PackageCard } from "@/components/package-card";
 import { buildPlanFromPackage } from "@/lib/pricing-packages";
+import { formatInvoiceMethodForCsv } from "@/lib/payment-method-display";
 import { requestJson } from "@/lib/api";
 import { formatDateId, formatIdr } from "@/lib/format";
 import { usePayment } from "@/hooks/use-payment";
@@ -282,7 +283,7 @@ export function OrderClient(props: {
       `"${inv.amountIdr}"`,
       `"${inv.points}"`,
       `"${inv.statusLabel}"`,
-      `"${inv.gateway?.paymentChannel ? inv.gateway.paymentChannel : "Manual Transfer"}"`,
+      `"${formatInvoiceMethodForCsv(inv)}"`,
       `"${inv.createdAt ? formatDateId(inv.createdAt) : "-"}"`,
     ]);
     const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
