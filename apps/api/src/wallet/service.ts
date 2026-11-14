@@ -2,7 +2,7 @@ import type { IncomingHttpHeaders } from "node:http";
 import { randomBytes } from "node:crypto";
 import type IORedis from "ioredis";
 import { LedgerStatus, LedgerType, Prisma } from "@prisma/client";
-import { ErrorCodes, type ObjectStorage } from "@ai-gen-free/core";
+import { ErrorCodes, type ObjectStorage, type PaymentGatewayRegistry, type PaymentGatewayDriver } from "@ai-gen-free/core";
 import { prisma } from "@ai-gen-free/db";
 import { computeBalance, refreshWalletCache } from "@ai-gen-free/wallet";
 import { AuthError } from "../auth/service.js";
@@ -22,11 +22,19 @@ import {
   type CreatePackageInput,
   type UpdatePackageInput,
 } from "./catalog.js";
+import { recordOrderTelemetry, extractTxId } from "./telemetry.js";
+import { checkPaymentStatus } from "./payment.js";
+import { getPaymentSettings } from "../admin/service.js";
 
 let walletRedis: IORedis | null = null;
+let activeGatewayRegistry: PaymentGatewayRegistry | null = null;
 
 export function setWalletRedis(redis: IORedis | null | undefined) {
   walletRedis = redis ?? null;
+}
+
+export function setGatewayRegistry(registry: PaymentGatewayRegistry | null | undefined) {
+  activeGatewayRegistry = registry ?? null;
 }
 
 export async function publishInvoiceEvent(invoice: {
@@ -91,6 +99,48 @@ function asInt(value: Prisma.Decimal | number): number {
   return typeof value === "number" ? value : Number(value);
 }
 
+export function isOnlinePaymentMethod(paymentMethod?: string | null, paymentGateway?: string | null): boolean {
+  const method = (paymentMethod || "").toLowerCase().trim();
+  const gateway = (paymentGateway || "").toLowerCase().trim();
+  if (method === "manual" || gateway === "manual") return false;
+  return (
+    method === "online" ||
+    method === "doku" ||
+    method === "midtrans" ||
+    method === "xendit" ||
+    method === "dana" ||
+    gateway === "doku" ||
+    gateway === "midtrans" ||
+    gateway === "xendit" ||
+    gateway === "dana" ||
+    gateway.length > 0
+  );
+}
+
+export function resolveInvoiceStatusLabel(
+  status: string,
+  paymentMethod?: string | null,
+  paymentGateway?: string | null,
+): string {
+  const isOnline = isOnlinePaymentMethod(paymentMethod, paymentGateway);
+  switch (status) {
+    case "unpaid":
+      return isOnline ? "Menunggu pembayaran online" : "Belum bayar — unggah bukti";
+    case "awaiting_review":
+      return "Menunggu kurasi admin";
+    case "paid":
+      return "Lunas";
+    case "rejected":
+      return isOnline ? "Pembayaran gagal / ditolak" : "Ditolak — unggah ulang";
+    case "canceled":
+      return "Dibatalkan";
+    case "expired":
+      return "Kedaluwarsa";
+    default:
+      return status;
+  }
+}
+
 export async function createInvoice(
   userId: string,
   packageId: unknown,
@@ -107,6 +157,17 @@ export async function createInvoice(
   const uniqueCode = `INV-${randomBytes(4).toString("hex").toUpperCase()}`;
   const paymentMethod =
     opts?.paymentMethod === "manual" ? "manual" : opts?.paymentMethod === "online" ? "online" : opts?.paymentMethod;
+
+  const paymentSettings = await getPaymentSettings().catch(() => ({
+    manualPaymentEnabled: true,
+    activeOnlineGateway: "doku" as const,
+    manualExpiryMinutes: 60,
+    onlineExpiryMinutes: 10,
+  }));
+  const isOnline = isOnlinePaymentMethod(paymentMethod, null);
+  const expiryMinutes = isOnline ? paymentSettings.onlineExpiryMinutes : paymentSettings.manualExpiryMinutes;
+  const initialExpiredAt = new Date(Date.now() + expiryMinutes * 60 * 1000);
+
   const invoice = await prisma.invoice.create({
     data: {
       userId,
@@ -115,6 +176,7 @@ export async function createInvoice(
       uniqueCode,
       status: "unpaid",
       paymentMethod: paymentMethod || undefined,
+      gatewayExpiredAt: initialExpiredAt,
     },
   });
 
@@ -133,6 +195,22 @@ export async function createInvoice(
 
   void publishInvoiceEvent(invoice);
   triggerLazyAutoExpire();
+
+  recordOrderTelemetry({
+    service: "order",
+    event: "order.created",
+    message: `Pesanan dibuat: Invoice ${invoice.uniqueCode} (Rp${asInt(invoice.amountIdr).toLocaleString("id-ID")}) via ${paymentMethod || "online"}`,
+    userId,
+    invoiceId: invoice.id,
+    uniqueCode: invoice.uniqueCode,
+    transactionId: opts?.headers ? extractTxId({ headers: opts.headers as any }) : undefined,
+    context: {
+      packageId: pack.id,
+      amountIdr: asInt(invoice.amountIdr),
+      points: asInt(invoice.points),
+      paymentMethod: paymentMethod ?? null,
+    },
+  });
 
   return serializeInvoice(invoice, true);
 }
@@ -170,6 +248,40 @@ export async function listInvoicesForUser(userId: string, opts?: { page?: number
 export async function autoExpireInvoices(): Promise<{ count: number }> {
   const now = new Date();
   const manualCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+
+  // Sync recent unpaid gateway invoices before marking expired
+  if (activeGatewayRegistry) {
+    try {
+      const recentCutoff = new Date(now.getTime() - 2 * 60 * 60 * 1000);
+      const pendingGatewayInvoices = await prisma.invoice.findMany({
+        where: {
+          status: "unpaid",
+          gatewayToken: { not: null },
+          createdAt: { gte: recentCutoff },
+        },
+        take: 15,
+        orderBy: { createdAt: "desc" },
+      });
+
+      for (const inv of pendingGatewayInvoices) {
+        const driver = (inv.paymentMethod || inv.paymentGateway) as PaymentGatewayDriver | undefined;
+        const gw = driver ? activeGatewayRegistry.get(driver) : activeGatewayRegistry.getDefault();
+        if (gw) {
+          try {
+            await checkPaymentStatus(
+              { paymentGateway: gw, callbackBaseUrl: "" },
+              { userId: inv.userId, invoiceId: inv.id },
+            );
+          } catch {
+            // ignore individual gateway check errors during sweep
+          }
+        }
+      }
+    } catch {
+      // ignore sweep query errors
+    }
+  }
+
   const result = await prisma.invoice.updateMany({
     where: {
       status: "unpaid",
@@ -481,6 +593,22 @@ export async function submitProof(opts: {
 
   void publishInvoiceEvent(updated);
 
+  recordOrderTelemetry({
+    service: "order",
+    event: "order.proof_submitted",
+    message: `Bukti transfer diunggah: Invoice ${invoice.uniqueCode} (${opts.contentType}, ${opts.buffer.length} bytes)`,
+    userId: opts.userId,
+    invoiceId: invoice.id,
+    uniqueCode: invoice.uniqueCode,
+    transactionId: opts.req?.headers ? extractTxId({ headers: opts.req.headers as any }) : undefined,
+    context: {
+      invoiceId: invoice.id,
+      uniqueCode: invoice.uniqueCode,
+      contentType: opts.contentType,
+      bytes: opts.buffer.length,
+    },
+  });
+
   return serializeInvoice(updated, true);
 }
 
@@ -625,7 +753,99 @@ export async function rejectInvoice(invoiceId: string, adminUserId: string, reas
   return serializeInvoice(updated, false);
 }
 
-export async function cancelInvoiceForUser(userId: string, invoiceId: string, reasonRaw?: unknown) {
+async function cancelGatewayPaymentForInvoice(
+  existing: {
+    id: string;
+    uniqueCode: string;
+    userId: string;
+    paymentMethod: string | null;
+    paymentGateway: string | null;
+    gatewaySessionId: string | null;
+    gatewayToken: string | null;
+  },
+  reason?: string,
+  registry?: PaymentGatewayRegistry | null,
+  actor: "user" | "admin" = "user",
+) {
+  if (!registry) return;
+
+  const rawDriver = (existing.paymentMethod || existing.paymentGateway || "").toLowerCase();
+  if (!rawDriver || rawDriver === "manual") return;
+
+  const driverKey = (
+    rawDriver.includes("doku")
+      ? "doku"
+      : rawDriver.includes("midtrans")
+        ? "midtrans"
+        : rawDriver.includes("xendit")
+          ? "xendit"
+          : rawDriver.includes("dana")
+            ? "dana"
+            : rawDriver
+  ) as PaymentGatewayDriver;
+
+  const gateway = registry.get(driverKey);
+  if (!gateway || typeof gateway.cancelPayment !== "function") return;
+
+  try {
+    const cancelRes = await gateway.cancelPayment({
+      invoiceNumber: existing.uniqueCode,
+      originalRequestId: existing.gatewaySessionId ?? undefined,
+      reason: reason ?? `Dibatalkan oleh ${actor === "admin" ? "admin" : "pelanggan"}`,
+    });
+
+    if (cancelRes.success) {
+      recordOrderTelemetry({
+        service: "order",
+        event: "order.gateway_canceled",
+        message: `Berhasil membatalkan pembayaran di gateway ${driverKey}: Invoice ${existing.uniqueCode}`,
+        userId: existing.userId,
+        invoiceId: existing.id,
+        uniqueCode: existing.uniqueCode,
+        context: {
+          gateway: driverKey,
+          actor,
+          invoiceNumber: existing.uniqueCode,
+        },
+      });
+    } else {
+      recordOrderTelemetry({
+        service: "order",
+        event: "order.gateway_cancel_failed",
+        message: `Gagal membatalkan di gateway ${driverKey}: ${cancelRes.error ?? "Unknown error"}`,
+        userId: existing.userId,
+        invoiceId: existing.id,
+        uniqueCode: existing.uniqueCode,
+        context: {
+          gateway: driverKey,
+          actor,
+          error: cancelRes.error,
+        },
+      });
+    }
+  } catch (err) {
+    recordOrderTelemetry({
+      service: "order",
+      event: "order.gateway_cancel_failed",
+      message: `Exception saat membatalkan di gateway ${driverKey}: ${err instanceof Error ? err.message : String(err)}`,
+      userId: existing.userId,
+      invoiceId: existing.id,
+      uniqueCode: existing.uniqueCode,
+      context: {
+        gateway: driverKey,
+        actor,
+        error: err instanceof Error ? err.message : String(err),
+      },
+    });
+  }
+}
+
+export async function cancelInvoiceForUser(
+  userId: string,
+  invoiceId: string,
+  reasonRaw?: unknown,
+  registry?: PaymentGatewayRegistry | null,
+) {
   const reason = typeof reasonRaw === "string" && reasonRaw.trim().length > 0 ? reasonRaw.trim() : undefined;
   const existing = await prisma.invoice.findFirst({ where: { id: invoiceId, userId } });
   if (!existing) throw new AuthError(ErrorCodes.NOT_FOUND, "Invoice tidak ditemukan", 404);
@@ -653,6 +873,9 @@ export async function cancelInvoiceForUser(userId: string, invoiceId: string, re
     return serializeInvoice(existing, false);
   }
 
+  // Cancel in payment gateway (e.g. DOKU, Midtrans, Xendit)
+  await cancelGatewayPaymentForInvoice(existing, reason, registry, "user");
+
   const updated = await prisma.invoice.update({
     where: { id: existing.id },
     data: {
@@ -674,10 +897,31 @@ export async function cancelInvoiceForUser(userId: string, invoiceId: string, re
   });
 
   void publishInvoiceEvent(updated);
+
+  recordOrderTelemetry({
+    service: "order",
+    event: "order.canceled",
+    message: `Pesanan dibatalkan oleh pelanggan: Invoice ${existing.uniqueCode}${reason ? ` (${reason})` : ""}`,
+    userId,
+    invoiceId: existing.id,
+    uniqueCode: existing.uniqueCode,
+    context: {
+      invoiceId: existing.id,
+      uniqueCode: existing.uniqueCode,
+      actor: "user",
+      reason: reason ?? null,
+    },
+  });
+
   return serializeInvoice(updated, false);
 }
 
-export async function cancelInvoiceForAdmin(invoiceId: string, adminUserId: string, reasonRaw?: unknown) {
+export async function cancelInvoiceForAdmin(
+  invoiceId: string,
+  adminUserId: string,
+  reasonRaw?: unknown,
+  registry?: PaymentGatewayRegistry | null,
+) {
   const reason = typeof reasonRaw === "string" && reasonRaw.trim().length > 0 ? reasonRaw.trim() : undefined;
   const existing = await prisma.invoice.findUnique({ where: { id: invoiceId } });
   if (!existing) throw new AuthError(ErrorCodes.NOT_FOUND, "Invoice tidak ditemukan", 404);
@@ -688,6 +932,9 @@ export async function cancelInvoiceForAdmin(invoiceId: string, adminUserId: stri
   if (existing.status === "canceled") {
     return serializeInvoice(existing, false);
   }
+
+  // Cancel in payment gateway (e.g. DOKU, Midtrans, Xendit)
+  await cancelGatewayPaymentForInvoice(existing, reason, registry, "admin");
 
   const updated = await prisma.invoice.update({
     where: { id: existing.id },
@@ -712,6 +959,23 @@ export async function cancelInvoiceForAdmin(invoiceId: string, adminUserId: stri
   });
 
   void publishInvoiceEvent(updated);
+
+  recordOrderTelemetry({
+    service: "order",
+    event: "order.canceled",
+    message: `Pesanan dibatalkan oleh admin: Invoice ${existing.uniqueCode}${reason ? ` (${reason})` : ""}`,
+    userId: existing.userId,
+    invoiceId: existing.id,
+    uniqueCode: existing.uniqueCode,
+    context: {
+      invoiceId: existing.id,
+      uniqueCode: existing.uniqueCode,
+      actor: "admin",
+      adminUserId,
+      reason: reason ?? null,
+    },
+  });
+
   return serializeInvoice(updated, false);
 }
 
@@ -809,7 +1073,7 @@ function serializeInvoice(
     hasProof: Boolean(invoice.proofStorageKey),
     proofSubmittedAt: invoice.proofSubmittedAt?.toISOString() ?? null,
     reviewNote: invoice.reviewNote ?? null,
-    statusLabel: statusLabel(effectiveStatus),
+    statusLabel: resolveInvoiceStatusLabel(effectiveStatus, invoice.paymentMethod, invoice.paymentGateway),
     paymentMethod: invoice.paymentMethod ?? null,
     paymentGateway: invoice.paymentGateway ?? null,
     gatewayPaymentChannel: invoice.gatewayPaymentChannel ?? null,

@@ -5,11 +5,14 @@ import { prisma } from "@ai-gen-free/db";
 import {
   cancelInvoiceForUser,
   cancelInvoiceForAdmin,
+  createInvoice,
+  isOnlinePaymentMethod,
+  resolveInvoiceStatusLabel,
   listPackages,
   listStaticPackages,
 } from "./service.js";
 import { AuthError } from "../auth/service.js";
-import { createMidtransPaymentGateway } from "./midtrans-factory.js";
+import { createMidtransPaymentGateway, resolveMidtransEnvConfig } from "./midtrans-factory.js";
 import { createXenditPaymentGateway } from "./xendit-factory.js";
 import { createDokuPaymentGateway } from "./doku-factory.js";
 import { generateMidtransSignature, verifyMidtransSignature } from "@ai-gen-free/providers-midtrans";
@@ -81,15 +84,138 @@ test("cancelInvoiceForAdmin: throws NOT_FOUND when invoice does not exist", asyn
   }
 });
 
+test("cancelInvoiceForUser: calls gateway.cancelPayment when gateway is configured", async () => {
+  const origFind = prisma.invoice.findFirst;
+  const origUpdate = prisma.invoice.update;
+  const origAudit = prisma.auditLog.create;
+
+  let cancelPaymentCalledWith: any = null;
+  const mockGateway = {
+    provider: "doku",
+    async createPayment() { throw new Error("not implemented"); },
+    async verifyNotification() { throw new Error("not implemented"); },
+    async checkStatus() { throw new Error("not implemented"); },
+    async cancelPayment(input: any) {
+      cancelPaymentCalledWith = input;
+      return { success: true };
+    },
+  };
+
+  const mockRegistry = {
+    getDefault: () => mockGateway,
+    get: (driver: string) => (driver === "doku" ? mockGateway : null),
+    list: () => [{ driver: "doku", provider: "doku", enabled: true }],
+    getFrontendConfig: () => null,
+  };
+
+  const mockInvoice = {
+    id: "inv_doku_123",
+    userId: "user_123",
+    uniqueCode: "INV-DOKU-999",
+    amountIdr: 50000,
+    points: 100,
+    status: "unpaid",
+    paymentMethod: "doku",
+    paymentGateway: "doku",
+    gatewaySessionId: "req-doku-uuid-456",
+    gatewayToken: "tok-123",
+    gatewayPaymentUrl: "https://checkout.doku.com/...",
+    gatewayExpiredAt: new Date(Date.now() + 600000),
+    reviewNote: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    user: { id: "user_123", email: "test@example.com" },
+  };
+
+  (prisma.invoice as any).findFirst = async () => mockInvoice;
+  (prisma.invoice as any).update = async (args: any) => ({
+    ...mockInvoice,
+    ...args.data,
+  });
+  (prisma.auditLog as any).create = async () => ({ id: "audit_1" });
+
+  try {
+    const res = await cancelInvoiceForUser("user_123", "inv_doku_123", "User requested cancel", mockRegistry as any);
+    assert.equal(res.status, "canceled");
+    assert.ok(cancelPaymentCalledWith);
+    assert.equal(cancelPaymentCalledWith.invoiceNumber, "INV-DOKU-999");
+    assert.equal(cancelPaymentCalledWith.originalRequestId, "req-doku-uuid-456");
+    assert.equal(cancelPaymentCalledWith.reason, "User requested cancel");
+  } finally {
+    prisma.invoice.findFirst = origFind;
+    prisma.invoice.update = origUpdate;
+    prisma.auditLog.create = origAudit;
+  }
+});
+
+test("resolveMidtransEnvConfig: selects sandbox configuration when MIDTRANS_IS_PRODUCTION is false", () => {
+  const originalEnv = { ...process.env };
+  try {
+    process.env.MIDTRANS_IS_PRODUCTION = "false";
+    process.env.MIDTRANS_SERVER_KEY_SANDBOX = "SB-Mid-server-sandbox123";
+    process.env.MIDTRANS_CLIENT_KEY_SANDBOX = "SB-Mid-client-sandbox123";
+    process.env.MIDTRANS_MERCHANT_ID_SANDBOX = "M-SANDBOX";
+    process.env.MIDTRANS_URL_SANDBOX = "https://app.sandbox.midtrans.com";
+
+    process.env.MIDTRANS_SERVER_KEY = "Mid-server-prod456";
+    process.env.MIDTRANS_CLIENT_KEY = "Mid-client-prod456";
+    process.env.MIDTRANS_MERCHANT_ID = "M-PROD";
+    process.env.MIDTRANS_URL_PRODUCTION = "https://app.midtrans.com";
+
+    const config = resolveMidtransEnvConfig();
+    assert.equal(config.isProduction, false);
+    assert.equal(config.serverKey, "SB-Mid-server-sandbox123");
+    assert.equal(config.clientKey, "SB-Mid-client-sandbox123");
+    assert.equal(config.merchantId, "M-SANDBOX");
+    assert.equal(config.snapBaseUrl, "https://app.sandbox.midtrans.com");
+    assert.equal(config.coreApiBaseUrl, "https://api.sandbox.midtrans.com");
+    assert.equal(config.snapJsUrl, "https://app.sandbox.midtrans.com/snap/snap.js");
+  } finally {
+    process.env = originalEnv;
+  }
+});
+
+test("resolveMidtransEnvConfig: selects production configuration when MIDTRANS_IS_PRODUCTION is true", () => {
+  const originalEnv = { ...process.env };
+  try {
+    process.env.MIDTRANS_IS_PRODUCTION = "true";
+    process.env.MIDTRANS_SERVER_KEY_SANDBOX = "SB-Mid-server-sandbox123";
+    process.env.MIDTRANS_CLIENT_KEY_SANDBOX = "SB-Mid-client-sandbox123";
+    process.env.MIDTRANS_MERCHANT_ID_SANDBOX = "M-SANDBOX";
+    process.env.MIDTRANS_URL_SANDBOX = "https://app.sandbox.midtrans.com";
+
+    process.env.MIDTRANS_SERVER_KEY = "Mid-server-prod456";
+    process.env.MIDTRANS_CLIENT_KEY = "Mid-client-prod456";
+    process.env.MIDTRANS_MERCHANT_ID = "M-PROD";
+    process.env.MIDTRANS_URL_PRODUCTION = "https://app.midtrans.com";
+
+    const config = resolveMidtransEnvConfig();
+    assert.equal(config.isProduction, true);
+    assert.equal(config.serverKey, "Mid-server-prod456");
+    assert.equal(config.clientKey, "Mid-client-prod456");
+    assert.equal(config.merchantId, "M-PROD");
+    assert.equal(config.snapBaseUrl, "https://app.midtrans.com");
+    assert.equal(config.coreApiBaseUrl, "https://api.midtrans.com");
+    assert.equal(config.snapJsUrl, "https://app.midtrans.com/snap/snap.js");
+  } finally {
+    process.env = originalEnv;
+  }
+});
+
 test("createMidtransPaymentGateway: returns null when MIDTRANS_SERVER_KEY is not configured", () => {
   const originalKey = process.env.MIDTRANS_SERVER_KEY;
+  const originalSandboxKey = process.env.MIDTRANS_SERVER_KEY_SANDBOX;
   try {
     delete process.env.MIDTRANS_SERVER_KEY;
+    delete process.env.MIDTRANS_SERVER_KEY_SANDBOX;
     const gateway = createMidtransPaymentGateway();
     assert.equal(gateway, null);
   } finally {
     if (originalKey) {
       process.env.MIDTRANS_SERVER_KEY = originalKey;
+    }
+    if (originalSandboxKey) {
+      process.env.MIDTRANS_SERVER_KEY_SANDBOX = originalSandboxKey;
     }
   }
 });
@@ -235,6 +361,135 @@ test("Manual vs Online invoice expiry calculation", () => {
   const gatewayExpired15MinAgo = new Date(now.getTime() - 15 * 60 * 1000);
   const gatewaySessionExpired = gatewayExpired15MinAgo < now;
   assert.equal(gatewaySessionExpired, true);
+});
+
+test("initiatePayment: builds correct redirect URLs including orderHistoryUrl and cancelRedirectUrl", async () => {
+  const { initiatePayment } = await import("./payment.js");
+
+  let createdPaymentParams: any = null;
+  const mockGateway: PaymentGatewayPort = {
+    provider: "test-gateway",
+    createPayment: async (params) => {
+      createdPaymentParams = params;
+      return {
+        success: true,
+        paymentUrl: "https://mockgateway.test/pay/123",
+        token: "tok_123",
+      };
+    },
+    verifyNotification: async () => ({ valid: true, status: "SUCCESS" }),
+  };
+
+  const origFindFirst = prisma.invoice.findFirst;
+  const origUpdate = prisma.invoice.update;
+  const origAuditCreate = prisma.auditLog.create;
+  const origEnvSuccessUrl = process.env.PAYMENT_SUCCESS_URL;
+  delete process.env.PAYMENT_SUCCESS_URL;
+
+  (prisma.invoice as any).findFirst = async () => ({
+    id: "inv_test_123",
+    userId: "usr_test_123",
+    status: "unpaid",
+    uniqueCode: "INV-TEST1234",
+    amountIdr: 49000,
+    points: 500,
+    createdAt: new Date(),
+    user: {
+      email: "test@example.com",
+      displayName: "Tester",
+      phoneNumber: "08123456789",
+    },
+  });
+
+  (prisma.invoice as any).update = async () => ({ id: "inv_test_123" });
+  (prisma.auditLog as any).create = async () => ({ id: "audit_123" });
+
+  try {
+    const res = await initiatePayment(
+      {
+        paymentGateway: mockGateway,
+        callbackBaseUrl: "https://satulabs.id",
+      },
+      {
+        userId: "usr_test_123",
+        invoiceId: "inv_test_123",
+      },
+    );
+
+    assert.equal(res.paymentUrl, "https://mockgateway.test/pay/123");
+    assert(createdPaymentParams !== null);
+    assert.equal(createdPaymentParams.cancelRedirectUrl, "https://satulabs.id/app/order");
+    assert.equal(createdPaymentParams.callbackUrl, "https://satulabs.id/app/order");
+    assert.equal(createdPaymentParams.successRedirectUrl, "https://satulabs.id/app/order/success?invoice=inv_test_123");
+    assert.equal(createdPaymentParams.failureRedirectUrl, "https://satulabs.id/payment/failed?invoice=inv_test_123");
+    assert.equal(createdPaymentParams.expiredRedirectUrl, "https://satulabs.id/payment/expired?invoice=inv_test_123");
+    assert.equal(createdPaymentParams.paymentMethods, undefined);
+  } finally {
+    prisma.invoice.findFirst = origFindFirst;
+    prisma.invoice.update = origUpdate;
+    prisma.auditLog.create = origAuditCreate;
+    if (origEnvSuccessUrl !== undefined) {
+      process.env.PAYMENT_SUCCESS_URL = origEnvSuccessUrl;
+    } else {
+      delete process.env.PAYMENT_SUCCESS_URL;
+    }
+  }
+});
+
+test("resolveInvoiceStatusLabel: differentiates online gateway vs manual transfer for unpaid invoices", () => {
+  assert.equal(resolveInvoiceStatusLabel("unpaid", "doku", "doku"), "Menunggu pembayaran online");
+  assert.equal(resolveInvoiceStatusLabel("unpaid", "midtrans", "midtrans"), "Menunggu pembayaran online");
+  assert.equal(resolveInvoiceStatusLabel("unpaid", "online", null), "Menunggu pembayaran online");
+  assert.equal(resolveInvoiceStatusLabel("unpaid", "manual", null), "Belum bayar — unggah bukti");
+  assert.equal(resolveInvoiceStatusLabel("unpaid", null, null), "Belum bayar — unggah bukti");
+  assert.equal(resolveInvoiceStatusLabel("expired", "doku", "doku"), "Kedaluwarsa");
+});
+
+test("createInvoice: assigns 10-minute gatewayExpiredAt for online invoices based on payment_settings", async () => {
+  const origAppSetting = prisma.appSetting.findUnique;
+  const origTopupFind = prisma.topupPackage.findUnique;
+  const origInvoiceCreate = prisma.invoice.create;
+
+  let createdData: any = null;
+  (prisma.appSetting as any).findUnique = async () => ({
+    key: "payment_settings",
+    value: {
+      manualPaymentEnabled: false,
+      activeOnlineGateway: "doku",
+      manualExpiryMinutes: 60,
+      onlineExpiryMinutes: 10,
+    },
+  });
+  (prisma.topupPackage as any).findUnique = async () => ({
+    id: "starter",
+    amountIdr: 49000,
+    points: 500,
+    active: true,
+  });
+  (prisma.invoice as any).create = async ({ data }: any) => {
+    createdData = data;
+    return {
+      id: "inv_online_1",
+      ...data,
+      paidAt: null,
+      createdAt: new Date(),
+    };
+  };
+
+  try {
+    const before = Date.now();
+    const res = await createInvoice("user_1", "starter", { paymentMethod: "online" });
+    const after = Date.now();
+
+    assert.ok(createdData.gatewayExpiredAt instanceof Date);
+    const diffMs = createdData.gatewayExpiredAt.getTime() - before;
+    assert.ok(diffMs >= 10 * 60 * 1000 - 1000 && createdData.gatewayExpiredAt.getTime() <= after + 10 * 60 * 1000 + 1000);
+    assert.equal(res.statusLabel, "Menunggu pembayaran online");
+  } finally {
+    prisma.appSetting.findUnique = origAppSetting;
+    prisma.topupPackage.findUnique = origTopupFind;
+    prisma.invoice.create = origInvoiceCreate;
+  }
 });
 
 
