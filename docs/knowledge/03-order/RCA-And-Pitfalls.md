@@ -2,12 +2,12 @@
 feature: order
 guardian: guardian-order
 doc_type: rca
-source_commit: 443d46f
-updated: 2026-10-24
+source_commit: 4e1cbfe
+updated: 2026-11-13
 tags: [guardian/order, doc/rca]
 ---
 
-> [!WARNING] Diekstrak dari commit 443d46f. Perubahan payment/wallet yang belum di-commit di main saat 2026-10-24 tidak tercakup; jalankan sinkron Vault setelah perubahan itu di-merge.
+> [!WARNING] Diekstrak dari commit 4e1cbfe. Perubahan payment/wallet yang belum di-commit di main saat 2026-11-13 tidak tercakup; jalankan sinkron Vault setelah perubahan itu di-merge.
 
 # Riwayat RCA & Pitfalls: Katalog Paket & Pembayaran (Order)
 
@@ -30,7 +30,7 @@ Dokumen ini mencatat potensi jebakan teknis (*known pitfalls*), rangkuman inside
 3. **Eksploitasi Manipulasi Nominal dan Kuota Poin Klien**:
    - *Gejala*: Penyerang mengirimkan permohonan pembuatan invoice dengan nominal pembayaran Rp 1.000 untuk memperoleh 10.000 poin koin.
    - *Penyebab*: Backend mempercayai parameter nominal `amountIdr` atau `points` yang disertakan dalam request body klien.
-   - *Pencegahan*: Endpoint `POST /invoices` (`apps/api/src/routes/wallet.ts:204-217`) hanya menerima parameter referensi `packageId`. Backend Fastify membaca langsung objek paket terverifikasi melalui `findPackage(packageId)` di `apps/api/src/wallet/service.ts:103-119`. Nilai nominal dan poin yang dikirim klien diabaikan secara mutlak.
+   - *Pencegahan*: Endpoint `POST /invoices` (`apps/api/src/routes/wallet.ts:208-221`) hanya menerima parameter referensi `packageId`. Backend Fastify membaca langsung objek paket terverifikasi melalui `findPackage(packageId)` di `apps/api/src/wallet/service.ts:101-126`. Nilai nominal dan poin yang dikirim klien diabaikan secara mutlak.
 
 4. **Kredit Koin Ganda Akibat Retries Webhook Gateway Eksternal**:
    - *Gejala*: Pengguna menerima saldo koin berlipat ganda karena payment gateway mengirimkan notifikasi webhook sukses sebanyak 2–3 kali dalam rentang waktu berdekatan.
@@ -45,18 +45,29 @@ Dokumen ini mencatat potensi jebakan teknis (*known pitfalls*), rangkuman inside
 6. **Penyusupan Ekstensi Berkas Palsu pada Bukti Transfer Manual**:
    - *Gejala*: Pengguna mengunggah skrip berbahaya atau file non-gambar yang disamarkan menjadi ekstensi gambar pada tagihan transfer manual.
    - *Penyebab*: Validasi berkas hanya memeriksa ekstensi nama file (*filename extension*).
-   - *Pencegahan*: Endpoint `POST /invoices/:id/proof` (`apps/api/src/wallet/service.ts:416-421`) memvalidasi header MIME type berkas secara ketat terhadap himpunan whitelist (`ALLOWED_PROOF`: `image/jpeg`, `image/png`, `image/webp`, `application/pdf`) dan membatasi ukuran maksimal 5 MB (`MAX_PROOF_BYTES`).
+   - *Pencegahan*: Endpoint `POST /invoices/:id/proof` (`apps/api/src/wallet/service.ts:473-478`) memvalidasi header MIME type berkas secara ketat terhadap himpunan whitelist (`ALLOWED_PROOF`: `image/jpeg`, `image/png`, `image/webp`, `application/pdf`) dan membatasi ukuran maksimal 5 MB (`MAX_PROOF_BYTES`).
 
 7. **Ketidaksesuaian Standar HTTP Status SNAP API & Canonical Path Webhook DANA (`RCA-2026-10-24`)**:
    - *Gejala*: Notifikasi *Finish Notify* dari DANA Sandbox gagal diverifikasi (*Invalid Signature*), atau webhook error mengembalikan status HTTP 200 OK alih-alih HTTP 401/404/500 sesuai standar DANA SNAP API, serta kegagalan validasi otentikasi tersamarkan menjadi respons sukses palsu (`2005600`).
    - *Penyebab*: Endpoint `POST /webhooks/dana` (`apps/api/src/routes/payment.ts:437-538`) mengembalikan status HTTP 200 saat `AuthError` dengan payload `responseCode: "2005600"` atau saat gateway tidak terkonfigurasi (`5005601`). Selain itu, `DanaPaymentProvider` (`packages/providers-dana/src/dana-payment.ts:34-173`) secara default menggunakan hardcoded path `/api/webhooks/dana` pada string kanonikal RSA-SHA256 sehingga tidak cocok dengan path penerima `/webhooks/dana`.
    - *Pencegahan*: Status HTTP wajib selaras dengan 3 digit pertama SNAP responseCode (HTTP 200 untuk `2005600`, HTTP 401 untuk `4015600`, HTTP 404 untuk `4045600`, HTTP 500 untuk `5005601`). Path kanonikal dinamis wajib diteruskan dari request aktual (`req.url`), dan raw body dipreservasi untuk kalkulasi hash SHA256.
 
+8. **Misidentifikasi Invoice Online DOKU sebagai Transfer Manual & Race Condition SSE Inisiasi Gateway (`RCA-20261113-ORDER-01`)**:
+   - *Gejala*: Invoice yang dibuat melalui DOKU Checkout (`paymentMethod: "doku"`, `paymentGateway: "doku"`) tampil di Dashboard Admin (`/admin`) dengan badge `"Manual Transfer"` dan teks `"Belum bayar — unggah bukti"`, menyembunyikan info waktu `"Sesi s/d: ..."` dan tombol `"Cek Gateway"`, serta diekspor sebagai `"Manual Transfer"` pada CSV `/app/order`.
+   - *Penyebab*: Komponen `AdminInbox` (`apps/web/views/admin/components/admin-inbox.tsx:568, 594-601, 618, 686, 728, 815-817, 848`) menggunakan pengecekan biner hardcoded `const isMidtrans = item.paymentMethod === "midtrans"`; fungsi backend `statusLabel()` (`apps/api/src/wallet/service.ts:1031-1048`) selalu mengembalikan `"Belum bayar — unggah bukti"` untuk semua invoice `unpaid`; `createInvoice()` (`apps/api/src/wallet/service.ts:115-141`) mem-broadcast SSE sebelum `POST /invoices/:id/pay` selesai menginisiasi sesi DOKU sementara `initiatePayment()` (`apps/api/src/wallet/payment.ts:155-189`) tidak memanggil `publishInvoiceEvent()`; serta `initiatePayment()` (`apps/api/src/wallet/payment.ts:66-98`) meng-hardcode `INVOICE_LIFETIME_MS = 60 menit` yang menabrak `onlineExpiryMinutes = 10 menit`.
+   - *Pencegahan*: Deteksi pembayaran online di `AdminInbox` dan Export CSV (`apps/web/views/app/order/components/order-client.tsx:285`) wajib mengenali multi-provider (`doku`, `midtrans`, `xendit`, `dana`, `online`) berbasis `paymentGateway`/`paymentMethod`; `statusLabel()` wajib membedakan label transaksi online vs manual; `initiatePayment()` dan `autoExpireInvoices()` (`apps/api/src/wallet/service.ts:230-241`) wajib memancarkan `publishInvoiceEvent()`; serta `availableGateways` di `apps/api/src/routes/admin.ts:293, 318` dan batas kedaluwarsa wajib diselaraskan dengan `payment_settings` (`apps/api/src/admin/service.ts:45-66`).
+
 ---
 
 ## Riwayat RCA
 
 Berikut adalah arsip dokumen insiden dan investigasi teknis terkait domain Katalog Paket & Pembayaran:
+
+- [[../../rca/RCA-2026-11-13-ORDER-DOKU-MANUAL-FALLBACK.md|RCA: Misidentifikasi Invoice Online DOKU sebagai Transfer Manual & Keterlambatan Status Expired 10 Menit di Dashboard Admin (INV-809D603B & INV-49B6CA5D)]]
+  - *File Dokumen*: `docs/rca/RCA-2026-11-13-ORDER-DOKU-MANUAL-FALLBACK.md`
+  - *Tanggal Kejadian*: 13 November 2026.
+  - *Akar Masalah*: Pengecekan biner hardcoded `item.paymentMethod === "midtrans"` di `AdminInbox` (`apps/web/views/admin/components/admin-inbox.tsx:568, 728`) yang menjatuhkan transaksi `"doku"` ke cabang `"Manual Transfer"` dan menyembunyikan tombol `"Cek Gateway"` (`apps/web/views/admin/components/admin-inbox.tsx:686, 848`); serialisasi `statusLabel("unpaid")` di `apps/api/src/wallet/service.ts:1031-1048` yang meng-hardcode `"Belum bayar — unggah bukti"`; absennya `publishInvoiceEvent()` setelah inisiasi sesi DOKU di `initiatePayment()` (`apps/api/src/wallet/payment.ts:155-189`) maupun saat eksekusi `autoExpireInvoices()` (`apps/api/src/wallet/service.ts:230-241`); serta diskrepansi aturan masa kedaluwarsa antara `payment_settings.onlineExpiryMinutes` (`10 menit` di `apps/api/src/admin/service.ts:61-62`), `INVOICE_LIFETIME_MS` (`60 menit` di `apps/api/src/wallet/payment.ts:66-98`), `serializeInvoice()` (`60 menit` di `apps/api/src/wallet/service.ts:994-1008`), dan cutoff SQL (`24 jam` di `apps/api/src/wallet/service.ts:195, 309, 408, 487`).
+  - *Solusi & Mitigasi*: Mengganti pengecekan `isMidtrans` menjadi deteksi multi-gateway (`doku`, `midtrans`, `xendit`, `dana`, `online`) di `AdminInbox` dan Export CSV (`apps/web/views/app/order/components/order-client.tsx:285`), memperbarui `statusLabel()` agar kontekstual terhadap metode pembayaran online vs manual, menambahkan pemanggilan `publishInvoiceEvent()` di `initiatePayment()`, `checkPaymentStatus()` (`apps/api/src/wallet/payment.ts:528-542`), dan `autoExpireInvoices()`, menyelaraskan TTL kedaluwarsa dengan `payment_settings`, serta menambahkan one-shot expiry timer tanpa polling di sisi klien.
 
 - [[../../rca/RCA-2026-10-24-DANA-WEBHOOK-AND-UAT-CHANGES.md|RCA: Analisis Bug Webhook DANA & Perubahan Terkait scratch_dana_uat]]
   - *File Dokumen*: `docs/rca/RCA-2026-10-24-DANA-WEBHOOK-AND-UAT-CHANGES.md`

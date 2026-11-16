@@ -174,6 +174,7 @@ Fungsi internal backend, worker, dan rute backend tanpa ekspos langsung dari ant
 - `/admin/model/:provider/list` (`apps/api/src/routes/admin.ts:646`): Rute backend Fastify `GET /admin/model/:provider/list` untuk menampilkan daftar model per provider upstream bagi administrator.
 - `/admin/model/:modelCatalogId` (`apps/api/src/routes/admin.ts:683-684`): Rute backend Fastify `PATCH`/`PUT /admin/model/:modelCatalogId` untuk pembaruan konfigurasi model katalog spesifik.
 - `/admin/models/:modelCatalogId` (`apps/api/src/routes/admin.ts:685-686`): Rute alias backend Fastify `PATCH`/`PUT /admin/models/:modelCatalogId` untuk pembaruan konfigurasi model katalog spesifik.
+- `/generate/siray/:slug` (`apps/api/src/routes/jobs.ts:188` & `apps/api/src/jobs/siray-generate.ts:4-44`): Rute internal pemetaan slug provider Siray termasuk `seedream-5.0-pro-i2i-spicy` (memetakan ke upstream `bytedance/seedream-5.0-pro-i2i-spicy` mode `i2i` Spicy).
 - `/chat/completions` (`apps/api/src/routes/jobs.ts:269`): Rute backend `POST /chat/completions` antarmuka chat kompatibel API pihak ketiga (`handleChatGenerate`).
 - `/customer/chat/sessions/:sessionId` (`apps/api/src/routes/jobs.ts:286-305`): Rute backend `GET` dan `DELETE /customer/chat/sessions/:sessionId` pengelolaan sesi obrolan teks pengguna (`getChatSessionForUser`, `deleteChatSessionForUser`).
 - `/generate/inpaint` (`apps/api/src/routes/jobs.ts:196`): Rute backend `POST /generate/inpaint` untuk inferensi image inpainting/edit (`handleInpaintGenerate`).
