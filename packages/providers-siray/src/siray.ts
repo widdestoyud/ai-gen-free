@@ -298,8 +298,8 @@ export function resolveSeedreamSize(
   return is2k ? "2048x2048" : "1024x1024";
 }
 
-function isSeedreamT2i(modelId: string): boolean {
-  return modelId.includes("seedream") && modelId.includes("t2i");
+function isSeedream(modelId: string): boolean {
+  return modelId.includes("seedream");
 }
 
 function isGptImage(modelId: string): boolean {
@@ -459,7 +459,7 @@ function mapSeedanceAspectRatio(ratio?: string): string {
     return payload;
   }
 
-  if (isSeedreamT2i(input.modelId)) {
+  if (isSeedream(input.modelId)) {
     payload.size = resolveSeedreamSize(aspectRatio, size, tierSize);
     if (outputFormat) payload.output_format = outputFormat;
     return payload;

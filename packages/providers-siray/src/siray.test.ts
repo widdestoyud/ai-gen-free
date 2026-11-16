@@ -189,6 +189,36 @@ test("submit seedream t2i spicy uses required size and omits gpt-only fields", a
   });
 });
 
+test("submit seedream i2i spicy uses required size, preserves image, and omits aspect_ratio", async () => {
+  const calls: { url: string; init?: RequestInit }[] = [];
+  const provider = new SirayProvider({
+    token: "secret",
+    fetch: async (url, init) => {
+      calls.push({ url: String(url), init });
+      return jsonResponse(200, { code: "success", data: { task_id: "seedream_i2i_1" } });
+    },
+  });
+  await provider.submit({
+    mode: "i2i",
+    modelId: "bytedance/seedream-5.0-pro-i2i-spicy",
+    prompt: "[TEST:DEV] enhance portrait photo",
+    params: {
+      aspectRatio: "9:16",
+      output_format: "png",
+      image: "https://example.com/source.webp",
+    },
+    inputFiles: [],
+  });
+  assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), {
+    model: "bytedance/seedream-5.0-pro-i2i-spicy",
+    prompt: "[TEST:DEV] enhance portrait photo",
+    image: "https://example.com/source.webp",
+    images: ["https://example.com/source.webp"],
+    size: "800x1424",
+    output_format: "png",
+  });
+});
+
 test("submit seedream t2i maps canonical 9:16 to 800x1424", async () => {
   const calls: { url: string; init?: RequestInit }[] = [];
   const provider = new SirayProvider({
