@@ -15,6 +15,13 @@ test("known slugs map to catalog modelIds and modes", () => {
   assert.equal(resolveSirayGenerateSlug("seedream-5.0-pro-t2i-spicy").mode, "t2i");
   assert.equal(resolveSirayGenerateSlug("seedream-5.0-pro-t2i-spicy").defaultParams.size, "1024x1024");
   assert.equal(
+    resolveSirayGenerateSlug("seedream-5.0-pro-i2i-spicy").modelId,
+    "bytedance/seedream-5.0-pro-i2i-spicy",
+  );
+  assert.equal(resolveSirayGenerateSlug("seedream-5.0-pro-i2i-spicy").mode, "i2i");
+  assert.equal(resolveSirayGenerateSlug("seedream-5.0-pro-i2i-spicy").defaultParams.size, "1024x1024");
+  assert.equal(resolveSirayGenerateSlug("seedream-5.0-pro-i2i-spicy").defaultParams.output_format, "png");
+  assert.equal(
     resolveSirayGenerateSlug("qwen-image-3-edit-spicy").modelId,
     "alibaba/qwen-image-3-edit-spicy",
   );

@@ -83,6 +83,7 @@ test("displayName fallback from map", () => {
   assert.equal(humanDisplayName("black-forest-labs/flux-1.1-pro-t2i", ""), "Flux 1.1 Pro");
   assert.equal(humanDisplayName("openai/gpt-image-2-edit", ""), "GPT Image 2 Edit");
   assert.equal(humanDisplayName("bytedance/seedream-5.0-pro-t2i-spicy", ""), "Seedream 5.0 Pro Spicy");
+  assert.equal(humanDisplayName("bytedance/seedream-5.0-pro-i2i-spicy", ""), "Seedream 5.0 Pro I2I Spicy");
   assert.equal(humanDisplayName("bytedance/seedance-2.5-i2v", ""), "Seedance 2.5 I2V");
   assert.equal(humanDisplayName("bytedance/seedance-2.0-i2v-spicy", ""), "Seedance 2.0 I2V Spicy");
   assert.equal(humanDisplayName("bytedance/seedance-2.5-i2v-spicy", ""), "Seedance 2.5 I2V Spicy");
