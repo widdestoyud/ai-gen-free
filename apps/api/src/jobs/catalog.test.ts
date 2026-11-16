@@ -79,6 +79,27 @@ test("unsupported mode is VALIDATION_ERROR", () => {
   );
 });
 
+test("seedream i2i spicy can be picked for mode i2i but is rejected if mode is t2i", () => {
+  const seedreamI2i: CatalogRow = {
+    mode: "i2i",
+    modelId: "bytedance/seedream-5.0-pro-i2i-spicy",
+    displayName: "Seedream 5.0 Pro I2I Spicy",
+    providerId: "siray",
+    costPoints: 10,
+    isSpicy: true,
+  };
+  const picked = pickEnabledModel([seedreamI2i], "i2i", "bytedance/seedream-5.0-pro-i2i-spicy");
+  assert.equal(picked.modelId, "bytedance/seedream-5.0-pro-i2i-spicy");
+  assert.equal(picked.isSpicy, true);
+  assert.equal(picked.mode, "i2i");
+
+  // Attempting with wrong mode throws VALIDATION_ERROR
+  assert.throws(
+    () => pickEnabledModel([seedreamI2i], "t2i", "bytedance/seedream-5.0-pro-i2i-spicy"),
+    (err: unknown) => err instanceof AppError && err.code === ErrorCodes.VALIDATION_ERROR,
+  );
+});
+
 test("displayName fallback from map", () => {
   assert.equal(humanDisplayName("black-forest-labs/flux-1.1-pro-t2i", ""), "Flux 1.1 Pro");
   assert.equal(humanDisplayName("openai/gpt-image-2-edit", ""), "GPT Image 2 Edit");
@@ -125,6 +146,7 @@ test("toOpaqueModelId masks vendor and model names into opaque capability IDs", 
   assert.equal(toOpaqueModelId("t2i", "bytedance/seedream-5.0-pro-t2i-spicy", true), "t2i-spicy");
   assert.equal(toOpaqueModelId("i2i", "openai/gpt-image-2-edit", false), "i2i-standard");
   assert.equal(toOpaqueModelId("i2i", "alibaba/qwen-image-3-edit-spicy", true), "i2i-spicy");
+  assert.equal(toOpaqueModelId("i2i", "bytedance/seedream-5.0-pro-i2i-spicy", true), "i2i-spicy");
   assert.equal(toOpaqueModelId("i2v", "bytedance/seedance-2.5-i2v", false), "video-standard");
   assert.equal(toOpaqueModelId("i2v", "bytedance/seedance-2.0-i2v-spicy", true), "video-spicy");
   assert.equal(toOpaqueModelId("t2v", "bytedance/seedance-2.5-i2v", false), "video-standard");
