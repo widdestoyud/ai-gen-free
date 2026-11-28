@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { getTemplateAspectRatio, type CustomerTemplate } from "@/lib/template-apply";
 import classes from "./template-card.module.css";
 
@@ -22,6 +23,20 @@ export function TemplateCard({
 }: TemplateCardProps) {
   const visibleRefs = template.images.slice(0, MAX_VISIBLE_REFS);
   const extraCount = Math.max(0, template.images.length - MAX_VISIBLE_REFS);
+
+  const isVideo = template.mediaType === "video" && Boolean(template.videoUrl);
+  const [isHovering, setIsHovering] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    if (!isVideo || !videoRef.current) return;
+    if (isHovering || revealed) {
+      videoRef.current.play().catch(() => {});
+    } else {
+      videoRef.current.pause();
+      videoRef.current.currentTime = 0;
+    }
+  }, [isVideo, isHovering, revealed]);
 
   const handleCardClick = () => {
     const isTouchOnly =
@@ -50,14 +65,37 @@ export function TemplateCard({
       className={`${classes.card} ${revealed ? classes.cardRevealed : ""}`}
       style={{ aspectRatio: aspectValue }}
       onClick={handleCardClick}
+      onMouseEnter={() => setIsHovering(true)}
+      onMouseLeave={() => setIsHovering(false)}
     >
       <img
         src={coverSrc}
         alt={template.title}
         loading="lazy"
         decoding="async"
-        className={classes.coverImage}
+        className={`${classes.coverImage} ${isVideo && (isHovering || revealed) ? classes.coverImageHidden : ""}`}
       />
+
+      {isVideo && template.videoUrl ? (
+        <video
+          ref={videoRef}
+          src={template.videoUrl}
+          poster={coverSrc}
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          className={`${classes.videoPlayer} ${isHovering || revealed ? classes.videoPlayerActive : ""}`}
+        />
+      ) : null}
+
+      {isVideo ? (
+        <div className={classes.videoBadge} aria-label="Video">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="5 3 19 12 5 21 5 3" />
+          </svg>
+        </div>
+      ) : null}
 
       {visibleRefs.length > 0 ? (
         <div className={classes.refCluster} aria-hidden="true">

@@ -327,13 +327,8 @@ export function GenerateStudio(props?: {
           <div className={classes.templatesPanel}>
             <TemplateGallery
               items={templateGallery.items}
-              categories={templateGallery.categories}
               query={templateGallery.query}
               onQueryChange={templateGallery.setQuery}
-              category={templateGallery.category}
-              onCategoryChange={templateGallery.setCategory}
-              sort={templateGallery.sort}
-              onSortChange={templateGallery.setSort}
               adultOn={templateGallery.adultOn}
               onAdultToggle={handleAdultToggle}
               adultDisabled={spicyConsent.saving}

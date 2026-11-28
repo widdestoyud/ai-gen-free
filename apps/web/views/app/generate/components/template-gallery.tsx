@@ -14,13 +14,8 @@ import classes from "./template-gallery.module.css";
 
 export interface TemplateGalleryProps {
   items: CustomerTemplate[];
-  categories: string[];
   query: string;
   onQueryChange: (q: string) => void;
-  category: string | null;
-  onCategoryChange: (cat: string | null) => void;
-  sort: TemplateSort;
-  onSortChange: (sort: TemplateSort) => void;
   adultOn: boolean;
   onAdultToggle: (next: boolean) => void;
   adultDisabled?: boolean;
@@ -43,13 +38,8 @@ const STAGGERED_SKELETON_ASPECTS = ["3 / 4", "9 / 16", "1 / 1", "4 / 5", "16 / 9
 
 export function TemplateGallery({
   items,
-  categories,
   query,
   onQueryChange,
-  category,
-  onCategoryChange,
-  sort,
-  onSortChange,
   adultOn,
   onAdultToggle,
   adultDisabled = false,
@@ -68,12 +58,6 @@ export function TemplateGallery({
   const { t } = useI18n("generate");
   const { t: tCommon } = useI18n("common");
   const [revealedId, setRevealedId] = useState<string>("");
-
-  const sortOptions: Array<{ value: TemplateSort; label: string }> = [
-    { value: "default", label: t("templates.sort_all") },
-    { value: "trending", label: t("templates.sort_trending") },
-    { value: "newest", label: t("templates.sort_newest") },
-  ];
 
   return (
     <div
@@ -125,54 +109,7 @@ export function TemplateGallery({
             className={classes.searchInput}
             classNames={{ input: classes.searchField }}
           />
-
-          <div
-            className={classes.sortPillGroup}
-            role="radiogroup"
-            aria-label={t("templates.sort_all")}
-          >
-            {sortOptions.map((opt) => {
-              const active = sort === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  className={`${classes.sortPill} ${active ? classes.sortPillActive : ""}`}
-                  onClick={() => onSortChange(opt.value)}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
         </div>
-
-        {categories.length > 0 ? (
-          <div className={classes.categoryRow} role="group" aria-label={t("templates.sort_all")}>
-            <button
-              type="button"
-              className={`${classes.categoryPill} ${category === null ? classes.categoryPillActive : ""}`}
-              onClick={() => onCategoryChange(null)}
-            >
-              {t("templates.sort_all")}
-            </button>
-            {categories.map((cat) => {
-              const active = category === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  className={`${classes.categoryPill} ${active ? classes.categoryPillActive : ""}`}
-                  onClick={() => onCategoryChange(active ? null : cat)}
-                >
-                  {cat}
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
 
         {spicyHint ? (
           <Alert
