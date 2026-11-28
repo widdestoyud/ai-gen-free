@@ -3,14 +3,33 @@ import { AppError, ErrorCodes } from "@ai-gen-free/core";
 /** Regex kanonik untuk storage key aset template di bucket R2/S3. */
 export const TEMPLATE_KEY_RE = /^templates\/[a-z0-9]+\.webp$/;
 
-/** Daftar identifier model abstrak yang diizinkan pada template (tanpa nama upstream). */
-export const TEMPLATE_MODEL_IDS = [
+/** Regex kanonik untuk storage key video preview template di bucket R2/S3. */
+export const TEMPLATE_VIDEO_KEY_RE = /^templates\/[a-z0-9]+\.(mp4|webm|gif)$/;
+
+/** Daftar model abstrak untuk template foto/gambar. */
+export const TEMPLATE_PHOTO_MODEL_IDS = [
   "t2i-standard",
   "t2i-spicy",
   "i2i-standard",
   "i2i-spicy",
 ] as const;
 
+/** Daftar model abstrak untuk template video. */
+export const TEMPLATE_VIDEO_MODEL_IDS = [
+  "video-standard",
+  "video-spicy",
+] as const;
+
+/** Seluruh identifier model abstrak yang diizinkan pada template. */
+export const TEMPLATE_MODEL_IDS = [
+  ...TEMPLATE_PHOTO_MODEL_IDS,
+  ...TEMPLATE_VIDEO_MODEL_IDS,
+] as const;
+
+export type TemplateMediaType = "image" | "video";
+
+const VALID_PHOTO_MODEL_IDS = new Set<string>(TEMPLATE_PHOTO_MODEL_IDS);
+const VALID_VIDEO_MODEL_IDS = new Set<string>(TEMPLATE_VIDEO_MODEL_IDS);
 const VALID_MODEL_IDS = new Set<string>(TEMPLATE_MODEL_IDS);
 const VALID_ASPECT_RATIOS = new Set([
   "1:1",
@@ -38,6 +57,8 @@ export type TemplateInput = {
   prompt: string;
   category: string | null;
   modelId: string | null;
+  mediaType: TemplateMediaType;
+  videoKey: string | null;
   aspectRatio: string;
   isSpicy: boolean;
   isActive: boolean;
@@ -60,6 +81,7 @@ export type AdminListQuery = {
   limit: number;
   q: string | null;
   category: string | null;
+  mediaType: TemplateMediaType | null;
   isSpicy: boolean | null;
   isActive: boolean | null;
   sortBy: "sortOrder" | "createdAt" | "usageCount" | "title";
@@ -94,10 +116,42 @@ function parseOptionalCategory(value: unknown): string | null {
   return trimmed;
 }
 
-function parseOptionalModelId(value: unknown): string | null {
+function parseOptionalModelId(value: unknown, mediaType: TemplateMediaType): string | null {
   if (value === undefined || value === null || value === "") return null;
-  if (typeof value !== "string" || !VALID_MODEL_IDS.has(value)) {
+  if (typeof value !== "string") {
     throw new AppError(ErrorCodes.VALIDATION_ERROR, "modelId template tidak valid");
+  }
+  if (mediaType === "video") {
+    if (!VALID_VIDEO_MODEL_IDS.has(value)) {
+      throw new AppError(ErrorCodes.VALIDATION_ERROR, "modelId template video tidak valid");
+    }
+    return value;
+  }
+  if (!VALID_PHOTO_MODEL_IDS.has(value)) {
+    throw new AppError(ErrorCodes.VALIDATION_ERROR, "modelId template tidak valid");
+  }
+  return value;
+}
+
+function parseMediaType(value: unknown): TemplateMediaType {
+  if (value === undefined || value === null || value === "" || value === "image") {
+    return "image";
+  }
+  if (value === "video") {
+    return "video";
+  }
+  throw new AppError(ErrorCodes.VALIDATION_ERROR, "mediaType harus image atau video");
+}
+
+function parseVideoKey(value: unknown, mediaType: TemplateMediaType): string | null {
+  if (mediaType === "image") {
+    return null;
+  }
+  if (typeof value !== "string" || !TEMPLATE_VIDEO_KEY_RE.test(value)) {
+    throw new AppError(
+      ErrorCodes.VALIDATION_ERROR,
+      "videoKey wajib diisi dan harus berupa file templates/<cuid>.(mp4|webm|gif)",
+    );
   }
   return value;
 }
@@ -195,11 +249,16 @@ export function parseTemplateInput(raw: unknown): TemplateInput {
     throw new AppError(ErrorCodes.VALIDATION_ERROR, "Payload template harus objek");
   }
 
+  const mediaType = parseMediaType(raw.mediaType);
+  const videoKey = parseVideoKey(raw.videoKey, mediaType);
+
   return {
     title: requireTrimmedString(raw.title, MAX_TITLE_LENGTH, `Judul wajib diisi (1–${MAX_TITLE_LENGTH} karakter)`),
     prompt: requireTrimmedString(raw.prompt, MAX_PROMPT_LENGTH, `Prompt wajib diisi (1–${MAX_PROMPT_LENGTH} karakter)`),
     category: parseOptionalCategory(raw.category),
-    modelId: parseOptionalModelId(raw.modelId),
+    modelId: parseOptionalModelId(raw.modelId, mediaType),
+    mediaType,
+    videoKey,
     aspectRatio: parseAspectRatio(raw.aspectRatio),
     isSpicy: parseOptionalBoolean(raw.isSpicy, false, "isSpicy"),
     isActive: parseOptionalBoolean(raw.isActive, true, "isActive"),
@@ -253,6 +312,16 @@ export function parseCustomerListQuery(raw: unknown): CustomerListQuery {
   };
 }
 
+function parseAdminMediaType(value: unknown): TemplateMediaType | null {
+  if (value === undefined || value === null || value === "" || value === "all") {
+    return null;
+  }
+  if (value === "image" || value === "video") {
+    return value;
+  }
+  throw new AppError(ErrorCodes.VALIDATION_ERROR, "Filter mediaType tidak valid");
+}
+
 /** Parse query daftar template untuk admin (server-side pagination, filter, sort). */
 export function parseAdminListQuery(raw: unknown): AdminListQuery {
   const query = asQueryRecord(raw);
@@ -273,6 +342,7 @@ export function parseAdminListQuery(raw: unknown): AdminListQuery {
     limit: parseQueryInt(query.limit, 20, 1, 100),
     q: parseQueryText(query.q, MAX_QUERY_LENGTH),
     category: parseQueryText(query.category, MAX_CATEGORY_LENGTH),
+    mediaType: parseAdminMediaType(query.mediaType),
     isSpicy: parseQueryBoolean(query.isSpicy),
     isActive: parseQueryBoolean(query.isActive),
     sortBy,

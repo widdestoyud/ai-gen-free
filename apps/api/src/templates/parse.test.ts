@@ -3,6 +3,9 @@ import { test } from "node:test";
 import { AppError, ErrorCodes } from "@ai-gen-free/core";
 import {
   TEMPLATE_KEY_RE,
+  TEMPLATE_VIDEO_KEY_RE,
+  TEMPLATE_PHOTO_MODEL_IDS,
+  TEMPLATE_VIDEO_MODEL_IDS,
   TEMPLATE_MODEL_IDS,
   parseAdminListQuery,
   parseCustomerListQuery,
@@ -31,8 +34,27 @@ test("TEMPLATE_KEY_RE matches templates/<alnum>.webp only", () => {
   assert.equal(TEMPLATE_KEY_RE.test("uploads/customer/u1/abc123.webp"), false);
 });
 
-test("TEMPLATE_MODEL_IDS exposes abstract IDs only", () => {
-  assert.deepEqual([...TEMPLATE_MODEL_IDS], ["t2i-standard", "t2i-spicy", "i2i-standard", "i2i-spicy"]);
+test("TEMPLATE_VIDEO_KEY_RE matches templates/<alnum>.(mp4|webm|gif) only", () => {
+  assert.equal(TEMPLATE_VIDEO_KEY_RE.test("templates/cmwx9ospvb907f84b57d68052.mp4"), true);
+  assert.equal(TEMPLATE_VIDEO_KEY_RE.test("templates/cmwx9ospvb907f84b57d68052.webm"), true);
+  assert.equal(TEMPLATE_VIDEO_KEY_RE.test("templates/cmwx9ospvb907f84b57d68052.gif"), true);
+  assert.equal(TEMPLATE_VIDEO_KEY_RE.test("templates/cmwx9ospvb907f84b57d68052.webp"), false);
+  assert.equal(TEMPLATE_VIDEO_KEY_RE.test("templates/cmwx-video.mp4"), false);
+  assert.equal(TEMPLATE_VIDEO_KEY_RE.test("../templates/evil.mp4"), false);
+  assert.equal(TEMPLATE_VIDEO_KEY_RE.test("uploads/customer/clip.mp4"), false);
+});
+
+test("TEMPLATE_MODEL_IDS exposes photo and video abstract IDs only", () => {
+  assert.deepEqual([...TEMPLATE_PHOTO_MODEL_IDS], ["t2i-standard", "t2i-spicy", "i2i-standard", "i2i-spicy"]);
+  assert.deepEqual([...TEMPLATE_VIDEO_MODEL_IDS], ["video-standard", "video-spicy"]);
+  assert.deepEqual([...TEMPLATE_MODEL_IDS], [
+    "t2i-standard",
+    "t2i-spicy",
+    "i2i-standard",
+    "i2i-spicy",
+    "video-standard",
+    "video-spicy",
+  ]);
 });
 
 test("parseTemplateInput accepts valid text-only template", () => {
@@ -41,6 +63,8 @@ test("parseTemplateInput accepts valid text-only template", () => {
   assert.equal(out.prompt, "girl in cafe");
   assert.equal(out.category, null);
   assert.equal(out.modelId, null);
+  assert.equal(out.mediaType, "image");
+  assert.equal(out.videoKey, null);
   assert.equal(out.aspectRatio, "9:16");
   assert.equal(out.isSpicy, false);
   assert.equal(out.isActive, true);
@@ -49,14 +73,123 @@ test("parseTemplateInput accepts valid text-only template", () => {
   assert.deepEqual(out.images, []);
 });
 
+test("parseTemplateInput supports mediaType video with videoKey and rejects missing/invalid videoKey", () => {
+  const validVideo = parseTemplateInput({
+    title: "Cyberpunk Drone Shot",
+    prompt: "FPV drone flying through neon alley",
+    mediaType: "video",
+    modelId: "video-standard",
+    aspectRatio: "16:9",
+    isSpicy: false,
+    isActive: true,
+    sortOrder: 1,
+    cover: { key: "templates/poster123.webp", width: 1280, height: 720 },
+    videoKey: "templates/clip123.mp4",
+    images: [],
+  });
+  assert.equal(validVideo.mediaType, "video");
+  assert.equal(validVideo.videoKey, "templates/clip123.mp4");
+  assert.equal(validVideo.modelId, "video-standard");
+
+  // Missing videoKey when mediaType is video -> throws VALIDATION_ERROR
+  assert.throws(
+    () =>
+      parseTemplateInput({
+        title: "Broken Video",
+        prompt: "prompt",
+        mediaType: "video",
+        aspectRatio: "16:9",
+        cover: { key: "templates/poster123.webp", width: 1280, height: 720 },
+        images: [],
+      }),
+    isValidation,
+  );
+
+  // Invalid videoKey format
+  assert.throws(
+    () =>
+      parseTemplateInput({
+        title: "Broken Video",
+        prompt: "prompt",
+        mediaType: "video",
+        aspectRatio: "16:9",
+        cover: { key: "templates/poster123.webp", width: 1280, height: 720 },
+        videoKey: "templates/evil.exe",
+        images: [],
+      }),
+    isValidation,
+  );
+
+  // Photo model on video template rejected
+  assert.throws(
+    () =>
+      parseTemplateInput({
+        title: "Broken Video",
+        prompt: "prompt",
+        mediaType: "video",
+        modelId: "t2i-standard",
+        aspectRatio: "16:9",
+        cover: { key: "templates/poster123.webp", width: 1280, height: 720 },
+        videoKey: "templates/clip123.mp4",
+        images: [],
+      }),
+    isValidation,
+  );
+
+  // Video model on photo template rejected
+  assert.throws(
+    () =>
+      parseTemplateInput({
+        title: "Broken Photo",
+        prompt: "prompt",
+        mediaType: "image",
+        modelId: "video-standard",
+        aspectRatio: "16:9",
+        cover: { key: "templates/poster123.webp", width: 1280, height: 720 },
+        images: [],
+      }),
+    isValidation,
+  );
+
+  // Photo template forces videoKey to null and defaults mediaType to "image"
+  const photo = parseTemplateInput({
+    title: "Photo Template",
+    prompt: "prompt",
+    aspectRatio: "1:1",
+    cover: { key: "templates/poster123.webp", width: 1024, height: 1024 },
+    videoKey: "templates/ignored.mp4",
+    images: [],
+  });
+  assert.equal(photo.mediaType, "image");
+  assert.equal(photo.videoKey, null);
+});
+
+test("parseAdminListQuery parses mediaType filter", () => {
+  assert.equal(parseAdminListQuery({ mediaType: "image" }).mediaType, "image");
+  assert.equal(parseAdminListQuery({ mediaType: "video" }).mediaType, "video");
+  assert.equal(parseAdminListQuery({}).mediaType, null);
+  assert.equal(parseAdminListQuery({ mediaType: "all" }).mediaType, null);
+  assert.equal(parseAdminListQuery({ mediaType: "" }).mediaType, null);
+  assert.throws(() => parseAdminListQuery({ mediaType: "audio" }), isValidation);
+});
+
 test("parseTemplateInput accepts full template with 4 reference images and all valid ratios/models", () => {
   const ratios = ["1:1", "16:9", "9:16", "3:2", "2:3", "4:5", "5:4", "3:4", "4:3"];
   for (const aspectRatio of ratios) {
     const out = parseTemplateInput({ ...validBase, aspectRatio });
     assert.equal(out.aspectRatio, aspectRatio);
   }
-  for (const modelId of TEMPLATE_MODEL_IDS) {
+  for (const modelId of TEMPLATE_PHOTO_MODEL_IDS) {
     const out = parseTemplateInput({ ...validBase, modelId });
+    assert.equal(out.modelId, modelId);
+  }
+  for (const modelId of TEMPLATE_VIDEO_MODEL_IDS) {
+    const out = parseTemplateInput({
+      ...validBase,
+      mediaType: "video",
+      videoKey: "templates/vid1.mp4",
+      modelId,
+    });
     assert.equal(out.modelId, modelId);
   }
   const out = parseTemplateInput({
@@ -172,6 +305,7 @@ test("parseAdminListQuery defaults and sorting rules", () => {
     limit: 20,
     q: null,
     category: null,
+    mediaType: null,
     isSpicy: null,
     isActive: null,
     sortBy: "createdAt",
