@@ -245,7 +245,10 @@ await app.register(helmet, {
 });
 await app.register(cookie);
 await app.register(multipart, {
-  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  limits: {
+    fileSize: Math.max(UploadConfig.limits.maxSizeBytes, UploadConfig.templateVideo.maxSizeBytes),
+    files: 1,
+  },
 });
 
 app.get("/api/health", async () => ({ ok: true, service: "api" }));

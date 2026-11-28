@@ -13,10 +13,12 @@ import { AuthError } from "../auth/service.js";
 import { compressUploadImage, isAllowedMimeType } from "../uploads/service.js";
 import {
   TEMPLATE_KEY_RE,
+  TEMPLATE_VIDEO_KEY_RE,
   TEMPLATE_MODEL_IDS,
   type AdminListQuery,
   type CustomerListQuery,
   type TemplateInput,
+  type TemplateMediaType,
 } from "./parse.js";
 
 const VALID_MODEL_ID_SET = new Set<string>(TEMPLATE_MODEL_IDS);
@@ -38,6 +40,8 @@ export type CustomerTemplateView = {
   prompt: string;
   category: string | null;
   modelId: string | null;
+  mediaType: TemplateMediaType;
+  videoUrl: string | null;
   aspectRatio: string;
   isSpicy: boolean;
   coverUrl: string;
@@ -54,6 +58,7 @@ export type AdminTemplateView = Omit<CustomerTemplateView, "images"> & {
   isActive: boolean;
   sortOrder: number;
   usageCount: number;
+  videoKey: string | null;
   createdAt: string;
   updatedAt: string;
   cover: {
@@ -72,6 +77,13 @@ export type TemplateAssetUploadResult = {
   height: number;
 };
 
+export type TemplateVideoAssetUploadResult = {
+  key: string;
+  url: string;
+  contentType: string;
+  sizeBytes: number;
+};
+
 export type TemplateImageRowInput = {
   id: string;
   storageKey: string;
@@ -87,6 +99,8 @@ export type CustomerTemplateRowInput = {
   prompt: string;
   category: string | null;
   modelId: string | null;
+  mediaType?: string;
+  videoStorageKey?: string | null;
   aspectRatio: string;
   isSpicy: boolean;
   coverStorageKey: string;
@@ -138,6 +152,33 @@ export function toPage<T>(rows: T[], limit: number): { items: T[]; hasMore: bool
   };
 }
 
+/** Deteksi format file video preview berdasarkan magic bytes. */
+export function detectVideoFormat(
+  buf: Uint8Array,
+): { ext: "mp4" | "webm" | "gif"; contentType: string } | null {
+  if (buf.length < 8) return null;
+  // GIF: bytes 0..5 == "GIF87a" or "GIF89a"
+  if (
+    buf[0] === 0x47 &&
+    buf[1] === 0x49 &&
+    buf[2] === 0x46 &&
+    buf[3] === 0x38 &&
+    (buf[4] === 0x37 || buf[4] === 0x39) &&
+    buf[5] === 0x61
+  ) {
+    return { ext: "gif", contentType: "image/gif" };
+  }
+  // WebM: bytes 0..3 == 0x1A 0x45 0xDF 0xA3
+  if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) {
+    return { ext: "webm", contentType: "video/webm" };
+  }
+  // MP4: bytes 4..7 == "ftyp" (0x66, 0x74, 0x79, 0x70)
+  if (buf.length >= 8 && buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70) {
+    return { ext: "mp4", contentType: "video/mp4" };
+  }
+  return null;
+}
+
 /** Memetakan baris template menjadi DTO pelanggan tanpa membocorkan storageKey atau model upstream. */
 export async function toCustomerView(
   row: CustomerTemplateRowInput,
@@ -150,12 +191,17 @@ export async function toCustomerView(
   const safeModelId =
     row.modelId && VALID_MODEL_ID_SET.has(row.modelId) ? row.modelId : null;
 
+  const isVideo = row.mediaType === "video";
+  const videoUrl = isVideo && row.videoStorageKey ? `/api/templates/${row.id}/video` : null;
+
   return {
     id: row.id,
     title: row.title,
     prompt: row.prompt,
     category: row.category ?? null,
     modelId: safeModelId,
+    mediaType: isVideo ? "video" : "image",
+    videoUrl,
     aspectRatio: row.aspectRatio,
     isSpicy: row.isSpicy,
     coverUrl,
@@ -184,6 +230,7 @@ export async function toAdminView(
     isActive: row.isActive,
     sortOrder: row.sortOrder,
     usageCount: row.usageCount,
+    videoKey: row.videoStorageKey ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     cover: {
@@ -226,7 +273,7 @@ async function deleteRemovedStorageKeys(
   context: { templateId: string; actorId: string },
 ): Promise<void> {
   for (const key of keys) {
-    if (!TEMPLATE_KEY_RE.test(key)) continue;
+    if (!TEMPLATE_KEY_RE.test(key) && !TEMPLATE_VIDEO_KEY_RE.test(key)) continue;
     try {
       await storage.delete(key);
     } catch (err) {
@@ -386,6 +433,7 @@ export function createTemplateService(deps: {
         ...(q.isActive !== null ? { isActive: q.isActive } : {}),
         ...(q.isSpicy !== null ? { isSpicy: q.isSpicy } : {}),
         ...(q.category !== null ? { category: q.category } : {}),
+        ...(q.mediaType !== null ? { mediaType: q.mediaType } : {}),
         ...(q.q !== null
           ? {
               OR: [
@@ -435,6 +483,8 @@ export function createTemplateService(deps: {
             prompt: input.prompt,
             category: input.category,
             modelId: input.modelId,
+            mediaType: input.mediaType,
+            videoStorageKey: input.videoKey,
             aspectRatio: input.aspectRatio,
             isSpicy: input.isSpicy,
             isActive: input.isActive,
@@ -493,9 +543,14 @@ export function createTemplateService(deps: {
 
         const beforeKeys = [
           existing.coverStorageKey,
+          ...(existing.videoStorageKey ? [existing.videoStorageKey] : []),
           ...existing.images.map((img) => img.storageKey),
         ];
-        const afterKeys = [input.cover.key, ...input.images.map((img) => img.key)];
+        const afterKeys = [
+          input.cover.key,
+          ...(input.videoKey ? [input.videoKey] : []),
+          ...input.images.map((img) => img.key),
+        ];
         const diff = diffRemovedKeys(beforeKeys, afterKeys);
 
         const row = await tx.template.update({
@@ -505,6 +560,8 @@ export function createTemplateService(deps: {
             prompt: input.prompt,
             category: input.category,
             modelId: input.modelId,
+            mediaType: input.mediaType,
+            videoStorageKey: input.videoKey,
             aspectRatio: input.aspectRatio,
             isSpicy: input.isSpicy,
             isActive: input.isActive,
@@ -563,7 +620,11 @@ export function createTemplateService(deps: {
         }
 
         const keys = diffRemovedKeys(
-          [existing.coverStorageKey, ...existing.images.map((img) => img.storageKey)],
+          [
+            existing.coverStorageKey,
+            ...(existing.videoStorageKey ? [existing.videoStorageKey] : []),
+            ...existing.images.map((img) => img.storageKey),
+          ],
           [],
         );
 
@@ -801,6 +862,84 @@ export function createTemplateService(deps: {
         body: file.body,
         contentType: file.contentType || "image/webp",
         storageKey: template.coverStorageKey,
+      };
+    },
+
+    async uploadVideoAsset(input: {
+      buffer: Uint8Array;
+      contentType: string;
+    }): Promise<TemplateVideoAssetUploadResult> {
+      if (input.buffer.length === 0) {
+        throw new AppError(ErrorCodes.VALIDATION_ERROR, "Berkas video kosong", 400);
+      }
+      if (input.buffer.length > UploadConfig.templateVideo.maxSizeBytes) {
+        const maxMb = Math.round(UploadConfig.templateVideo.maxSizeBytes / (1024 * 1024));
+        throw new AppError(
+          ErrorCodes.VALIDATION_ERROR,
+          `Ukuran berkas video melebihi batas maksimal ${maxMb} MB`,
+          400,
+        );
+      }
+
+      const detected = detectVideoFormat(input.buffer);
+      if (!detected) {
+        throw new AppError(
+          ErrorCodes.VALIDATION_ERROR,
+          "Format berkas video tidak didukung (hanya mp4, webm, gif)",
+          400,
+        );
+      }
+
+      const key = `templates/${generateTemplateCuid()}.${detected.ext}`;
+      await storage.put({
+        key,
+        body: input.buffer,
+        contentType: detected.contentType,
+      });
+
+      const url = await urlOf(key);
+      return {
+        key,
+        url,
+        contentType: detected.contentType,
+        sizeBytes: input.buffer.length,
+      };
+    },
+
+    async getVideoFile(
+      userId: string,
+      templateId: string,
+      storage: ObjectStorage,
+    ): Promise<{ body: Uint8Array; contentType: string; storageKey: string }> {
+      const userSpicyEnabled = await assertUserSpicyFlag(userId);
+
+      const template = await db.template.findUnique({
+        where: { id: templateId },
+        select: {
+          isActive: true,
+          isSpicy: true,
+          mediaType: true,
+          videoStorageKey: true,
+        },
+      });
+
+      if (!template || !template.isActive || template.mediaType !== "video" || !template.videoStorageKey) {
+        throw new AppError(ErrorCodes.NOT_FOUND, "Video template tidak ditemukan", 404);
+      }
+
+      if (template.isSpicy && !userSpicyEnabled) {
+        throw new AppError(
+          ErrorCodes.SPICY_CONSENT_REQUIRED,
+          "Konten spicy memerlukan persetujuan",
+          403,
+        );
+      }
+
+      const file = await storage.get(template.videoStorageKey);
+      return {
+        body: file.body,
+        contentType: file.contentType || "video/mp4",
+        storageKey: template.videoStorageKey,
       };
     },
   };

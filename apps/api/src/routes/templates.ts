@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import "@fastify/cookie";
 import "@fastify/multipart";
 import sharp from "sharp";
-import { AppError, ErrorCodes, type ObjectStorage } from "@ai-gen-free/core";
+import { AppError, ErrorCodes, UploadConfig, type ObjectStorage } from "@ai-gen-free/core";
 import { AuthError, userFromCookie } from "../auth/service.js";
 import { requestIp, sendError } from "../http.js";
 import {
@@ -174,6 +174,35 @@ export async function registerTemplateRoutes(
     }
   });
 
+  app.post("/admin/templates/video-assets", async (req: FastifyRequest, reply: FastifyReply) => {
+    const session = await requireAdmin(req, reply);
+    if (!session) return;
+    try {
+      const isMultipart =
+        typeof (req as any).isMultipart === "function" && Boolean((req as any).isMultipart());
+      if (!isMultipart) {
+        throw new AppError(ErrorCodes.VALIDATION_ERROR, "File video harus diunggah via multipart", 400);
+      }
+
+      const file = await req.file({ limits: { fileSize: UploadConfig.templateVideo.maxSizeBytes } });
+      if (!file) {
+        throw new AppError(ErrorCodes.VALIDATION_ERROR, "File video wajib diunggah", 400);
+      }
+
+      const buffer = await file.toBuffer();
+      const uploaded = await service.uploadVideoAsset({
+        buffer,
+        contentType: file.mimetype,
+      });
+      return reply.status(201).send(uploaded);
+    } catch (err) {
+      if (err instanceof AppError || err instanceof AuthError) {
+        return sendError(reply, err, req);
+      }
+      return sendError(reply, normalizeUploadError(err), req);
+    }
+  });
+
   app.get("/admin/templates/:id", async (req: FastifyRequest, reply: FastifyReply) => {
     const session = await requireAdmin(req, reply);
     if (!session) return;
@@ -202,6 +231,8 @@ export async function registerTemplateRoutes(
           prompt: existing.prompt,
           category: existing.category,
           modelId: existing.modelId,
+          mediaType: existing.mediaType,
+          videoKey: existing.videoKey,
           aspectRatio: existing.aspectRatio,
           isSpicy: existing.isSpicy,
           isActive: req.body.isActive,
@@ -369,6 +400,32 @@ export async function registerTemplateRoutes(
       reply.header("ETag", etag);
       reply.header("Content-Disposition", "inline");
       return reply.send(bodyBytes);
+    } catch (err) {
+      return sendError(reply, err, req);
+    }
+  });
+
+  app.get("/customer/templates/:id/video", async (req: FastifyRequest, reply: FastifyReply) => {
+    const session = await requireUser(req, reply);
+    if (!session) return;
+    try {
+      const { id } = req.params as { id: string };
+      const file = await service.getVideoFile(session.userId, id, deps.storage);
+
+      const etag = `W/"tpl-vid-${id}-${file.storageKey}"`;
+
+      if (req.headers["if-none-match"] === etag) {
+        reply.header("ETag", etag);
+        reply.header("Cache-Control", "private, max-age=31536000, immutable");
+        return reply.status(304).send();
+      }
+
+      reply.header("Content-Type", file.contentType);
+      reply.header("Cache-Control", "private, max-age=31536000, immutable");
+      reply.header("ETag", etag);
+      reply.header("Accept-Ranges", "none");
+      reply.header("Content-Disposition", "inline");
+      return reply.send(Buffer.from(file.body));
     } catch (err) {
       return sendError(reply, err, req);
     }

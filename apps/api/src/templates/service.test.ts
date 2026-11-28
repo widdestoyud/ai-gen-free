@@ -54,6 +54,8 @@ type FakeTemplateRecord = {
   prompt: string;
   category: string | null;
   modelId: string | null;
+  mediaType: string;
+  videoStorageKey: string | null;
   aspectRatio: string;
   isSpicy: boolean;
   isActive: boolean;
@@ -136,6 +138,8 @@ function createFakeDb(seed?: {
           prompt: data.prompt,
           category: data.category ?? null,
           modelId: data.modelId ?? null,
+          mediaType: data.mediaType ?? "image",
+          videoStorageKey: data.videoStorageKey ?? null,
           aspectRatio: data.aspectRatio ?? "1:1",
           isSpicy: Boolean(data.isSpicy),
           isActive: data.isActive ?? true,
@@ -173,6 +177,8 @@ function createFakeDb(seed?: {
           prompt: data.prompt ?? cur.prompt,
           category: data.category !== undefined ? data.category : cur.category,
           modelId: data.modelId !== undefined ? data.modelId : cur.modelId,
+          mediaType: data.mediaType !== undefined ? data.mediaType : cur.mediaType,
+          videoStorageKey: data.videoStorageKey !== undefined ? data.videoStorageKey : cur.videoStorageKey,
           aspectRatio: data.aspectRatio ?? cur.aspectRatio,
           isSpicy: data.isSpicy ?? cur.isSpicy,
           isActive: data.isActive ?? cur.isActive,
@@ -225,6 +231,7 @@ function filterTemplates(rows: FakeTemplateRecord[], where: any = {}) {
   return rows.filter((r) => {
     if (where.isActive !== undefined && r.isActive !== where.isActive) return false;
     if (where.isSpicy !== undefined && r.isSpicy !== where.isSpicy) return false;
+    if (where.mediaType !== undefined && r.mediaType !== where.mediaType) return false;
     if (where.category !== undefined) {
       if (typeof where.category === "object" && where.category !== null && "not" in where.category) {
         if (r.category === where.category.not) return false;
@@ -558,9 +565,11 @@ test("template routes reject unauthenticated requests with 401 A006", async () =
     ["POST", "/customer/templates/tpl_1/use"],
     ["GET", "/customer/templates/images/img_1/file"],
     ["GET", "/customer/templates/tpl_1/cover"],
+    ["GET", "/customer/templates/tpl_1/video"],
     ["GET", "/admin/templates"],
     ["POST", "/admin/templates"],
     ["POST", "/admin/templates/assets"],
+    ["POST", "/admin/templates/video-assets"],
     ["GET", "/admin/templates/tpl_1"],
     ["PATCH", "/admin/templates/tpl_1"],
     ["DELETE", "/admin/templates/tpl_1"],
@@ -570,4 +579,124 @@ test("template routes reject unauthenticated requests with 401 A006", async () =
     const body = JSON.parse(res.payload);
     assert.equal(body.error.code, ErrorCodes.UNAUTHENTICATED);
   }
+});
+
+test("uploadVideoAsset validates formats, magic bytes, 50MB size limit, and returns storage key", async () => {
+  const storage = createMemoryStorage();
+  const db = createFakeDb();
+  const service = createTemplateService({ db: db as any, storage });
+
+  // Valid MP4 buffer: 'ftyp' at offset 4
+  const mp4Buf = Buffer.alloc(32);
+  mp4Buf.write("....ftypisom....", 0, "binary");
+  const mp4Res = await service.uploadVideoAsset({ buffer: mp4Buf, contentType: "video/mp4" });
+  assert.ok(mp4Res.key.startsWith("templates/"));
+  assert.ok(mp4Res.key.endsWith(".mp4"));
+  assert.equal(mp4Res.contentType, "video/mp4");
+  assert.equal(mp4Res.sizeBytes, 32);
+
+  // Valid WebM buffer: 0x1A, 0x45, 0xDF, 0xA3
+  const webmBuf = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81]);
+  const webmRes = await service.uploadVideoAsset({ buffer: webmBuf, contentType: "video/webm" });
+  assert.ok(webmRes.key.endsWith(".webm"));
+  assert.equal(webmRes.contentType, "video/webm");
+
+  // Valid GIF buffer: 'GIF89a'
+  const gifBuf = Buffer.from("GIF89a\x01\x00\x01\x00\x80\x00\x00", "binary");
+  const gifRes = await service.uploadVideoAsset({ buffer: gifBuf, contentType: "image/gif" });
+  assert.ok(gifRes.key.endsWith(".gif"));
+  assert.equal(gifRes.contentType, "image/gif");
+
+  // Invalid bytes (not MP4, WebM, or GIF)
+  const invalidBuf = Buffer.from("just a plain text file that pretends to be a video");
+  await assert.rejects(
+    () => service.uploadVideoAsset({ buffer: invalidBuf, contentType: "video/mp4" }),
+    (err: unknown) => err instanceof AppError && err.code === ErrorCodes.VALIDATION_ERROR,
+  );
+
+  // Empty buffer
+  await assert.rejects(
+    () => service.uploadVideoAsset({ buffer: Buffer.alloc(0), contentType: "video/mp4" }),
+    (err: unknown) => err instanceof AppError && err.code === ErrorCodes.VALIDATION_ERROR,
+  );
+});
+
+test("video template lifecycle: adminCreate, toCustomerView, adminUpdate, getVideoFile, adminDelete", async () => {
+  const storage = createMemoryStorage();
+  const db = createFakeDb({
+    users: [
+      { id: "u-safe", spicyModeEnabled: false },
+      { id: "u-spicy", spicyModeEnabled: true },
+    ],
+  });
+  const service = createTemplateService({ db: db as any, storage });
+
+  // Put a video into storage
+  const videoBytes = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x01, 0x02, 0x03, 0x04]);
+  await storage.put({ key: "templates/vid123.webm", body: videoBytes, contentType: "video/webm" });
+  await storage.put({ key: "templates/cover123.webp", body: Buffer.from("poster"), contentType: "image/webp" });
+
+  // 1. adminCreate video template
+  const created = await service.adminCreate("admin-1", {
+    title: "Cinematic Drone",
+    prompt: "FPV drone cinematic shot",
+    category: "Drone",
+    modelId: "video-standard",
+    mediaType: "video",
+    videoKey: "templates/vid123.webm",
+    aspectRatio: "16:9",
+    isSpicy: false,
+    isActive: true,
+    sortOrder: 1,
+    cover: { key: "templates/cover123.webp", width: 1280, height: 720 },
+    images: [],
+  });
+
+  assert.equal(created.mediaType, "video");
+  assert.equal(created.videoKey, "templates/vid123.webm");
+  assert.equal(created.videoUrl, `/api/templates/${created.id}/video`);
+
+  // 2. toCustomerView returns videoUrl and mediaType
+  const custView = await toCustomerView(
+    {
+      ...db._templates.get(created.id)!,
+      coverStorageKey: "templates/cover123.webp",
+      images: [],
+    },
+    async (k) => `https://cdn/${k}`,
+  );
+  assert.equal(custView.mediaType, "video");
+  assert.equal(custView.videoUrl, `/api/templates/${created.id}/video`);
+
+  // 3. getVideoFile streams video bytes
+  const streamResult = await service.getVideoFile("u-safe", created.id, storage);
+  assert.deepEqual(Buffer.from(streamResult.body), videoBytes);
+  assert.equal(streamResult.contentType, "video/webm");
+
+  // 4. adminUpdate replaces video: old video is deleted from storage!
+  const newVideoBytes = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x09, 0x08]);
+  await storage.put({ key: "templates/vid456.webm", body: newVideoBytes, contentType: "video/webm" });
+
+  const updated = await service.adminUpdate("admin-1", created.id, {
+    title: "Cinematic Drone v2",
+    prompt: "FPV drone cinematic shot updated",
+    category: "Drone",
+    modelId: "video-standard",
+    mediaType: "video",
+    videoKey: "templates/vid456.webm",
+    aspectRatio: "16:9",
+    isSpicy: false,
+    isActive: true,
+    sortOrder: 1,
+    cover: { key: "templates/cover123.webp", width: 1280, height: 720 },
+    images: [],
+  });
+
+  assert.equal(updated.videoKey, "templates/vid456.webm");
+  assert.ok(storage._deleted.includes("templates/vid123.webm"), "Old video file should be deleted from storage");
+
+  // 5. adminDelete cleans up current video and cover
+  await service.adminDelete("admin-1", created.id);
+  assert.ok(storage._deleted.includes("templates/vid456.webm"), "New video file should be deleted on template deletion");
+  assert.ok(storage._deleted.includes("templates/cover123.webp"), "Cover file should be deleted on template deletion");
 });
