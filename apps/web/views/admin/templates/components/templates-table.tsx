@@ -60,6 +60,7 @@ function SearchIcon() {
 }
 
 export type TemplateNavigateOverrides = {
+  mediaType?: string;
   q?: string;
   category?: string;
   isSpicy?: string;
@@ -77,6 +78,7 @@ export type TemplatesTableProps = {
   limit: number;
   categories: string[];
   currentParams?: AdminTemplatesSearchParams;
+  activeMediaType?: "image" | "video";
   busy: boolean;
   togglingId: string | null;
   onNavigate: (overrides: TemplateNavigateOverrides) => void;
@@ -93,6 +95,7 @@ export function TemplatesTable({
   limit,
   categories,
   currentParams,
+  activeMediaType = "image",
   busy,
   togglingId,
   onNavigate,
@@ -191,7 +194,9 @@ export function TemplatesTable({
           onClick={onOpenCreate}
           disabled={busy}
         >
-          {t("templates.add_template")}
+          {activeMediaType === "video"
+            ? t("templates.add_video_template")
+            : t("templates.add_photo_template")}
         </Button>
       </div>
 
@@ -312,6 +317,11 @@ export function TemplatesTable({
                     <Badge size="xs" variant="outline" color="gray">
                       {item.aspectRatio}
                     </Badge>
+                    {item.mediaType === "video" ? (
+                      <Badge size="xs" variant="filled" color="pink">
+                        VIDEO
+                      </Badge>
+                    ) : null}
                     {item.modelId ? (
                       <Badge size="xs" variant="light" color="blue">
                         {item.modelId}
@@ -416,6 +426,11 @@ export function TemplatesTable({
                       <Badge size="xs" variant="outline" color="gray">
                         {item.aspectRatio}
                       </Badge>
+                      {item.mediaType === "video" ? (
+                        <Badge size="xs" variant="filled" color="pink">
+                          VIDEO
+                        </Badge>
+                      ) : null}
                       {item.category ? (
                         <Badge size="xs" variant="light" color="indigo">
                           {item.category}

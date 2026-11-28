@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Stack } from "@mantine/core";
+import { Alert, Stack, Tabs } from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { ErrorAlert } from "@/components/error-alert";
@@ -16,6 +16,7 @@ import type {
   AdminTemplatesListResponse,
   AdminTemplatesSearchParams,
   TemplateFormPayload,
+  TemplateMediaType,
 } from "./types";
 
 export function AdminTemplatesView({
@@ -51,11 +52,16 @@ export function AdminTemplatesView({
   const [formErrorCode, setFormErrorCode] = useState<string | undefined>(undefined);
   const [formErrorTxId, setFormErrorTxId] = useState<string | undefined>(undefined);
 
+  const activeMediaType: TemplateMediaType =
+    currentParams?.mediaType === "video" ? "video" : "image";
+
   const navigateQuery = useCallback(
     (overrides: TemplateNavigateOverrides) => {
       const base = currentParamsRef.current;
       const params = new URLSearchParams();
 
+      const nextMediaType =
+        overrides.mediaType !== undefined ? overrides.mediaType : base?.mediaType ?? "image";
       const nextQ = overrides.q !== undefined ? overrides.q : base?.q ?? "";
       const nextCategory =
         overrides.category !== undefined ? overrides.category : base?.category ?? "";
@@ -71,6 +77,7 @@ export function AdminTemplatesView({
         overrides.limit !== undefined ? String(overrides.limit) : base?.limit ?? "20";
 
       const filterChanged =
+        overrides.mediaType !== undefined ||
         overrides.q !== undefined ||
         overrides.category !== undefined ||
         overrides.isSpicy !== undefined ||
@@ -86,6 +93,7 @@ export function AdminTemplatesView({
             ? "1"
             : base?.page ?? "1";
 
+      if (nextMediaType) params.set("mediaType", nextMediaType);
       if (nextQ.trim()) params.set("q", nextQ.trim());
       if (nextCategory && nextCategory !== "all") params.set("category", nextCategory);
       if (nextIsSpicy && nextIsSpicy !== "all") params.set("isSpicy", nextIsSpicy);
@@ -245,6 +253,18 @@ export function AdminTemplatesView({
           </Alert>
         ) : null}
 
+        <Tabs
+          value={activeMediaType}
+          onChange={(val) =>
+            navigateQuery({ mediaType: val === "video" ? "video" : "image", page: 1 })
+          }
+        >
+          <Tabs.List>
+            <Tabs.Tab value="image">{t("templates.tab_photo")}</Tabs.Tab>
+            <Tabs.Tab value="video">{t("templates.tab_video")}</Tabs.Tab>
+          </Tabs.List>
+        </Tabs>
+
         <TemplatesTable
           items={data.items}
           total={data.total}
@@ -252,6 +272,7 @@ export function AdminTemplatesView({
           limit={data.limit}
           categories={categories}
           currentParams={currentParams}
+          activeMediaType={activeMediaType}
           busy={busy}
           togglingId={togglingId}
           onNavigate={navigateQuery}
@@ -267,6 +288,7 @@ export function AdminTemplatesView({
         onClose={() => setFormOpen(false)}
         template={editingTemplate}
         categories={categories}
+        defaultMediaType={activeMediaType}
         busy={busy}
         submitError={formError}
         submitErrorCode={formErrorCode}

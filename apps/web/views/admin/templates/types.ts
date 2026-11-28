@@ -1,8 +1,23 @@
+import { UploadConfig } from "@ai-gen-free/core";
+
+export const MAX_TEMPLATE_VIDEO_BYTES = UploadConfig.templateVideo.maxSizeBytes;
+export const MAX_TEMPLATE_VIDEO_MB = Math.round(
+  UploadConfig.templateVideo.maxSizeBytes / (1024 * 1024),
+);
+
+export type TemplateMediaType = "image" | "video";
+
 export type TemplateAssetValue = {
   key: string;
   url: string;
   width: number;
   height: number;
+};
+
+export type TemplateVideoSelection = {
+  videoKey: string;
+  videoUrl: string;
+  cover: TemplateAssetValue;
 };
 
 export type AdminTemplateImage = TemplateAssetValue & {
@@ -16,6 +31,9 @@ export type AdminTemplate = {
   prompt: string;
   category: string | null;
   modelId: string | null;
+  mediaType: TemplateMediaType;
+  videoKey: string | null;
+  videoUrl: string | null;
   aspectRatio: string;
   isSpicy: boolean;
   coverUrl: string;
@@ -40,6 +58,7 @@ export type AdminTemplatesSearchParams = {
   limit?: string;
   q?: string;
   category?: string;
+  mediaType?: string;
   isSpicy?: string;
   isActive?: string;
   sortBy?: string;
@@ -51,6 +70,8 @@ export type TemplateFormPayload = {
   prompt: string;
   category: string | null;
   modelId: string | null;
+  mediaType: TemplateMediaType;
+  videoKey: string | null;
   aspectRatio: string;
   isSpicy: boolean;
   isActive: boolean;
@@ -68,11 +89,21 @@ export type TemplateFormPayload = {
   }>;
 };
 
-export const TEMPLATE_MODEL_IDS = [
+export const TEMPLATE_PHOTO_MODEL_IDS = [
   "t2i-standard",
   "t2i-spicy",
   "i2i-standard",
   "i2i-spicy",
+] as const;
+
+export const TEMPLATE_VIDEO_MODEL_IDS = [
+  "video-standard",
+  "video-spicy",
+] as const;
+
+export const TEMPLATE_MODEL_IDS = [
+  ...TEMPLATE_PHOTO_MODEL_IDS,
+  ...TEMPLATE_VIDEO_MODEL_IDS,
 ] as const;
 
 export const TEMPLATE_ASPECT_RATIOS = [

@@ -22,12 +22,16 @@ import { useI18n } from "@/lib/i18n";
 import {
   MAX_TEMPLATE_REFERENCES,
   TEMPLATE_ASPECT_RATIOS,
+  TEMPLATE_PHOTO_MODEL_IDS,
+  TEMPLATE_VIDEO_MODEL_IDS,
   TEMPLATE_MODEL_IDS,
   type AdminTemplate,
   type TemplateAssetValue,
   type TemplateFormPayload,
+  type TemplateMediaType,
 } from "../types";
 import { TemplateImagePicker } from "./template-image-picker";
+import { TemplateVideoPicker } from "./template-video-picker";
 
 const ALIAS_RE = /^[a-zA-Z0-9_]{1,24}$/;
 
@@ -42,6 +46,7 @@ export type TemplateFormModalProps = {
   onClose: () => void;
   template: AdminTemplate | null;
   categories: string[];
+  defaultMediaType?: TemplateMediaType;
   busy: boolean;
   submitError?: string;
   submitErrorCode?: string;
@@ -54,6 +59,7 @@ export function TemplateFormModal({
   onClose,
   template,
   categories,
+  defaultMediaType = "image",
   busy,
   submitError,
   submitErrorCode,
@@ -65,6 +71,9 @@ export function TemplateFormModal({
   const [title, setTitle] = useState("");
   const [prompt, setPrompt] = useState("");
   const [category, setCategory] = useState("");
+  const [mediaType, setMediaType] = useState<TemplateMediaType>(defaultMediaType);
+  const [videoKey, setVideoKey] = useState<string | null>(null);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [modelId, setModelId] = useState("");
   const [aspectRatio, setAspectRatio] = useState("1:1");
   const [modeValue, setModeValue] = useState<"safe" | "spicy">("safe");
@@ -81,6 +90,9 @@ export function TemplateFormModal({
       setTitle(template.title);
       setPrompt(template.prompt);
       setCategory(template.category ?? "");
+      setMediaType(template.mediaType ?? "image");
+      setVideoKey(template.videoKey ?? null);
+      setVideoUrl(template.videoUrl ?? null);
       setModelId(template.modelId ?? "");
       setAspectRatio(template.aspectRatio || "1:1");
       setModeValue(template.isSpicy ? "spicy" : "safe");
@@ -103,6 +115,9 @@ export function TemplateFormModal({
       setTitle("");
       setPrompt("");
       setCategory("");
+      setMediaType(defaultMediaType);
+      setVideoKey(null);
+      setVideoUrl(null);
       setModelId("");
       setAspectRatio("1:1");
       setModeValue("safe");
@@ -111,7 +126,7 @@ export function TemplateFormModal({
       setCover(null);
       setReferences([]);
     }
-  }, [opened, template]);
+  }, [opened, template, defaultMediaType]);
 
   const handleAddReference = () => {
     if (references.length >= MAX_TEMPLATE_REFERENCES) return;
@@ -159,6 +174,11 @@ export function TemplateFormModal({
       return;
     }
 
+    if (mediaType === "video" && !videoKey) {
+      setValidationError(t("templates.error_video_required"));
+      return;
+    }
+
     const validImages: TemplateFormPayload["images"] = [];
     for (const ref of references) {
       if (!ref.asset) {
@@ -187,6 +207,8 @@ export function TemplateFormModal({
       prompt: trimmedPrompt,
       category: category.trim() || null,
       modelId: modelId || null,
+      mediaType,
+      videoKey: mediaType === "video" ? videoKey : null,
       aspectRatio,
       isSpicy: modeValue === "spicy",
       isActive,
@@ -202,9 +224,12 @@ export function TemplateFormModal({
     await onSubmit(payload);
   };
 
+  const allowedModelIds =
+    mediaType === "video" ? TEMPLATE_VIDEO_MODEL_IDS : TEMPLATE_PHOTO_MODEL_IDS;
+
   const modelOptions = [
     { value: "", label: t("templates.placeholder_model") },
-    ...TEMPLATE_MODEL_IDS.map((id) => ({ value: id, label: id })),
+    ...allowedModelIds.map((id) => ({ value: id, label: id })),
   ];
 
   const aspectOptions = TEMPLATE_ASPECT_RATIOS.map((ratio) => ({
@@ -227,6 +252,27 @@ export function TemplateFormModal({
       centered
     >
       <Stack gap="sm">
+        {!template ? (
+          <Stack gap={4}>
+            <Text size="sm" fw={500}>
+              {t("templates.field_media_type")}
+            </Text>
+            <SegmentedControl
+              value={mediaType}
+              onChange={(val) => {
+                const next = val as TemplateMediaType;
+                setMediaType(next);
+                setModelId("");
+              }}
+              disabled={busy}
+              data={[
+                { value: "image", label: t("templates.media_type_photo") },
+                { value: "video", label: t("templates.media_type_video") },
+              ]}
+            />
+          </Stack>
+        ) : null}
+
         <TextInput
           label={t("templates.field_title")}
           placeholder={t("templates.placeholder_title")}
@@ -318,13 +364,35 @@ export function TemplateFormModal({
 
         <Divider my="xs" />
 
-        <TemplateImagePicker
-          label={t("templates.field_cover")}
-          required
-          value={cover}
-          onChange={setCover}
-          disabled={busy}
-        />
+        {mediaType === "video" ? (
+          <TemplateVideoPicker
+            label={t("templates.field_video_preview")}
+            required
+            videoKey={videoKey}
+            videoUrl={videoUrl}
+            cover={cover}
+            onChange={(sel) => {
+              if (sel) {
+                setVideoKey(sel.videoKey);
+                setVideoUrl(sel.videoUrl);
+                setCover(sel.cover);
+              } else {
+                setVideoKey(null);
+                setVideoUrl(null);
+                setCover(null);
+              }
+            }}
+            disabled={busy}
+          />
+        ) : (
+          <TemplateImagePicker
+            label={t("templates.field_cover")}
+            required
+            value={cover}
+            onChange={setCover}
+            disabled={busy}
+          />
+        )}
 
         <Divider my="xs" />
 

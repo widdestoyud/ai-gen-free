@@ -18,6 +18,8 @@ function buildTemplatesQuery(params?: AdminTemplatesSearchParams): string {
   if (params?.limit) query.set("limit", params.limit);
   if (params?.q) query.set("q", params.q);
   if (params?.category && params.category !== "all") query.set("category", params.category);
+  const mediaType = params?.mediaType ?? "image";
+  if (mediaType && mediaType !== "all") query.set("mediaType", mediaType);
   if (params?.isSpicy && params.isSpicy !== "all") query.set("isSpicy", params.isSpicy);
   if (params?.isActive && params.isActive !== "all") query.set("isActive", params.isActive);
   if (params?.sortBy) query.set("sortBy", params.sortBy);
