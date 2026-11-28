@@ -103,20 +103,24 @@ Lapisan:
 
 ## Penyimpanan 14 hari & Aset Template Permanen
 
-- Bucket privat, signed URL pendek (atau `STORAGE_PUBLIC_ENDPOINT` untuk URL tampilan)
+- Bucket privat, signed URL pendek (atau streaming proxy via app BFF)
 - Lifecycle/retensi 14 hari dari `succeeded_at` / `expiresAt` hanya menyapu prefix sementara (`outputs/`, `inputs/`, `uploads/customer/`, `uploads/admin/`, `temp/` sesuai `isRetentionKey`)
 - Metadata job + prompt + hash tetap setelah file hilang
-- **Aset Galeri Template (`templates/`)**: cover dan gambar referensi template dikompres ke WebP dengan pola key `^templates\/[a-z0-9]+\.webp$`. Prefix `templates/` berada **di luar** `isRetentionKey` sehingga permanen (tanpa TTL) dan hanya dihapus secara eksplisit (best-effort) ketika admin mengganti gambar atau menghapus template
+- **Aset Galeri Template (`templates/`)**: cover dan gambar referensi template dikompres ke WebP dengan pola key `^templates\/[a-z0-9]+\.webp$`, dan video preview tersimpan dengan key `^templates\/[a-z0-9]+\.(mp4|webm|gif)$`. Prefix `templates/` berada **di luar** `isRetentionKey` sehingga permanen (tanpa TTL) dan hanya dihapus secara eksplisit (best-effort) ketika admin mengganti aset atau menghapus template. Seluruh media dialirkan melalui proxy BFF (`/api/templates/:id/cover` dan `/api/templates/:id/video`) tanpa pernah membocorkan domain bucket storage (`*.r2.dev`).
 
 ## Galeri Template (`apps/api/src/templates/`)
 
-- **Schema & ADR**: Model `Template` dan `TemplateImage` (`onDelete: Cascade`) di `prisma/schema.prisma` tanpa kolom TTL/retensi ([ADR 0019](./adr/0019-template-gallery.md)), dengan indeks komposit untuk paginasi/filter/sort server-side ([ADR 0018](./adr/0018-server-side-pagination-sorting-filtering.md)).
+- **Schema & ADR**: Model `Template` (`mediaType`, `videoStorageKey`, `onDelete: Cascade`) dan `TemplateImage` di `prisma/schema.prisma` tanpa kolom TTL/retensi ([ADR 0019](./adr/0019-template-gallery.md)), dengan indeks komposit untuk paginasi/filter/sort server-side ([ADR 0018](./adr/0018-server-side-pagination-sorting-filtering.md)).
 - **Modul API (`apps/api/src/templates/` + `apps/api/src/routes/templates.ts`)**:
-  - `parse.ts`: validasi input admin (`parseTemplateInput`, batas 0–4 gambar referensi, regex key `^templates\/[a-z0-9]+\.webp$`, aspect ratio kanonik, dan whitelist `modelId` abstrak) serta parser query paginasi (`parseCustomerListQuery` batch default 12 maks 24; `parseAdminListQuery` default 20 maks 100).
-  - `service.ts`: CRUD admin + `AuditLog` (`template.create|update|delete`), upload multipart atau impor URL gambar dengan proteksi SSRF (`isSafePublicUrl` dari `@ai-gen-free/core`), kompresi WebP (`sharp`), pembersihan key lama `templates/` setelah transaksi DB sukses, serta endpoint customer (`customerList`, `customerCategories`, `recordUse`).
-  - **Isolasi data customer**: Endpoint `/customer/templates` dan `/customer/templates/categories` hanya mengembalikan template `isActive = true`, tidak pernah membocorkan `storageKey` (hanya `coverUrl` & `images[].url`), hanya mengekspos `modelId` abstrak (`t2i-standard`, `t2i-spicy`, `i2i-standard`, `i2i-spicy`, atau `null`), serta menegakkan `spicyModeEnabled` (HTTP 403 bila belum aktif).
+  - `parse.ts`: validasi input admin (`parseTemplateInput`, batas 0–4 gambar referensi, regex key poster `^templates\/[a-z0-9]+\.webp$`, regex key video `^templates\/[a-z0-9]+\.(mp4|webm|gif)$`, aspect ratio kanonik, dan whitelist `modelId` abstrak terpisah untuk foto dan video) serta parser query paginasi (`parseCustomerListQuery` batch default 12 maks 24; `parseAdminListQuery` default 20 maks 100 dengan filter opsional `mediaType`).
+  - `service.ts`: CRUD admin + `AuditLog` (`template.create|update|delete`), upload multipart gambar (5MB) dan video (`UploadConfig.templateVideo.maxSizeBytes` 50MB) dengan proteksi SSRF (`isSafePublicUrl`), streaming proxy binary media (`toCustomerView`, `/customer/templates/:id/cover`, `/customer/templates/:id/video`), pembersihan aset lama R2 setelah transaksi DB sukses, serta endpoint customer (`customerList`, `customerCategories`, `recordUse`).
+  - **Isolasi data customer**: Endpoint `/customer/templates` hanya mengembalikan template `isActive = true`, tidak pernah membocorkan `storageKey` (hanya URL proxy app `/api/templates/:id/cover` & `/api/templates/:id/video`), hanya mengekspos `modelId` abstrak (`t2i-standard`, `t2i-spicy`, `video-standard`, `video-spicy`, atau `null`), serta menegakkan `spicyModeEnabled` (HTTP 403 bila belum aktif).
 - **Worker (`apps/worker/src/resolve-inputs.ts`)**: Referensi gambar dari template dikirim sebagai `template-image:<TemplateImage.id>`. Worker memprioritaskan resolusi prefix `template-image:`, memvalidasi ulang `Template.isActive` dan `Template.isSpicy` terhadap `User.spicyModeEnabled`, lalu mengambil objek `templates/...` dari `ObjectStorage`. Jika template tidak aktif/dihapus atau tidak diizinkan, resolusi gagal sehingga job gagal dan hold poin dilepas.
-- **Web (`apps/web`)**: Studio `/app/generate` menampilkan tab **Tasks** dan **Templates** (`hooks/use-template-gallery.ts`, `lib/template-apply.ts`, `views/app/generate/components/template-gallery.tsx`), manajemen admin di `/admin/templates` (`views/admin/templates/`), dan semua rute BFF tercatat di `apps/web/lib/api-mapping.ts`.
+- **Web (`apps/web`)**:
+  - Galeri template user di `/app/generate` menyajikan unified masonry grid (foto & video) dengan kontrol header yang disederhanakan (pencarian kata kunci dan toggle 18+). Kartu video menampilkan poster statis saat idle dan otomatis memutar video preview saat kursor hover (`muted`, `loop`, `playsInline`).
+  - Saat user memilih template video, generator studio otomatis beralih ke mode Video (`mediaType = "video"`, `mode = "t2v"` / `"i2v"`).
+  - Admin template di `/admin/templates` memisahkan konfigurasi antara Tab "Template Foto" dan "Template Video". Pada form video, browser admin otomatis mengekstrak poster frame-0 via HTML5 canvas dan mengunggah poster serta video secara bersamaan.
+  - Semua rute BFF tercatat di `apps/web/lib/api-mapping.ts`.
 
 ## Docker
 
