@@ -33,6 +33,16 @@ export const UploadConfig = {
     quality: 82, // Kualitas WebP
     format: "webp" as const,
   },
+  templateVideo: {
+    // Batas ukuran file video preview template (50 MB). Ubah angka ini secara manual jika diperlukan.
+    maxSizeBytes: 50 * 1024 * 1024,
+    allowedMimeTypes: [
+      "video/mp4",
+      "video/webm",
+      "image/gif",
+    ] as const,
+    allowedExtensions: [".mp4", ".webm", ".gif"] as const,
+  },
 } as const;
 
 export type AllowedUploadMimeType = (typeof UploadConfig.allowedMimeTypes)[number];

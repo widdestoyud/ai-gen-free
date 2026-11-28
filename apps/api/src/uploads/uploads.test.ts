@@ -67,6 +67,17 @@ test("UploadConfig: contains all required configuration attributes", () => {
   assert.equal(UploadConfig.compression.format, "webp");
   assert.equal(UploadConfig.compression.maxDimension, 2048);
   assert.ok(UploadConfig.compression.quality >= 80);
+  assert.equal(UploadConfig.templateVideo.maxSizeBytes, 50 * 1024 * 1024);
+  assert.deepEqual(UploadConfig.templateVideo.allowedMimeTypes, [
+    "video/mp4",
+    "video/webm",
+    "image/gif",
+  ]);
+  assert.deepEqual(UploadConfig.templateVideo.allowedExtensions, [
+    ".mp4",
+    ".webm",
+    ".gif",
+  ]);
 });
 
 test("isAllowedMimeType: correctly validates allowed and disallowed mime types", () => {

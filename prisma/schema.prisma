@@ -441,6 +441,8 @@ model Template {
   prompt          String          @db.Text
   category        String?
   modelId         String?
+  mediaType       String          @default("image")
+  videoStorageKey String?
   aspectRatio     String          @default("1:1")
   isSpicy         Boolean         @default(false)
   isActive        Boolean         @default(true)
@@ -456,6 +458,7 @@ model Template {
   @@index([isActive, isSpicy, sortOrder, createdAt])
   @@index([isActive, isSpicy, usageCount])
   @@index([category, isActive])
+  @@index([mediaType, isActive, isSpicy, sortOrder])
 }
 
 model TemplateImage {
