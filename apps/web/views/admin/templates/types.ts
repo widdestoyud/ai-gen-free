@@ -1,9 +1,5 @@
-import { UploadConfig } from "@ai-gen-free/core";
-
-export const MAX_TEMPLATE_VIDEO_BYTES = UploadConfig.templateVideo.maxSizeBytes;
-export const MAX_TEMPLATE_VIDEO_MB = Math.round(
-  UploadConfig.templateVideo.maxSizeBytes / (1024 * 1024),
-);
+export const MAX_TEMPLATE_VIDEO_BYTES = 50 * 1024 * 1024;
+export const MAX_TEMPLATE_VIDEO_MB = 50;
 
 export type TemplateMediaType = "image" | "video";
 

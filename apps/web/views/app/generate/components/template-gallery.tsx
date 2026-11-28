@@ -5,7 +5,6 @@ import { ActionIcon, Alert, Button, Group, Skeleton, Switch, Text, TextInput } f
 import { AppLink } from "@/components/app-link";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorAlert } from "@/components/error-alert";
-import type { TemplateSort } from "@/hooks/use-template-gallery";
 import { useI18n } from "@/lib/i18n";
 import type { CustomerTemplate } from "@/lib/template-apply";
 import { CloseIcon, SearchIcon } from "./generate-icons";
