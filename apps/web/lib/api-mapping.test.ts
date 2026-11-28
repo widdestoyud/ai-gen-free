@@ -62,6 +62,7 @@ test("API_MAPPINGS contains template mappings in specific-before-wildcard order"
   const adminListIdx = findIdx("/api/admin/templates", "GET");
   const adminCreateIdx = findIdx("/api/admin/templates", "POST");
   const adminAssetIdx = findIdx("/api/admin/templates/assets", "POST");
+  const adminVideoAssetIdx = findIdx("/api/admin/templates/video-assets", "POST");
   const adminGetIdx = findIdx("/api/admin/templates/:id", "GET");
   const adminPatchIdx = findIdx("/api/admin/templates/:id", "PATCH");
   const adminDeleteIdx = findIdx("/api/admin/templates/:id", "DELETE");
@@ -69,10 +70,12 @@ test("API_MAPPINGS contains template mappings in specific-before-wildcard order"
   assert.ok(adminListIdx >= 0);
   assert.ok(adminCreateIdx >= 0);
   assert.ok(adminAssetIdx >= 0);
+  assert.ok(adminVideoAssetIdx >= 0);
   assert.ok(adminGetIdx >= 0);
   assert.ok(adminPatchIdx >= 0);
   assert.ok(adminDeleteIdx >= 0);
   assert.ok(adminAssetIdx < adminGetIdx);
+  assert.ok(adminVideoAssetIdx < adminGetIdx);
   assert.ok(adminAssetIdx < adminPatchIdx);
   assert.ok(adminAssetIdx < adminDeleteIdx);
 });
@@ -99,6 +102,7 @@ test("resolveBackendPath maps template FE paths to BE canonical paths", () => {
     resolveBackendPath("/api/templates/tpl123/cover?thumb=1", "GET"),
     "/customer/templates/tpl123/cover?thumb=1",
   );
+  assert.equal(resolveBackendPath("/api/templates/tpl123/video", "GET"), "/customer/templates/tpl123/video");
 
   assert.equal(resolveBackendPath("/api/admin/templates", "GET"), "/admin/templates");
   assert.equal(
@@ -107,6 +111,7 @@ test("resolveBackendPath maps template FE paths to BE canonical paths", () => {
   );
   assert.equal(resolveBackendPath("/api/admin/templates", "POST"), "/admin/templates");
   assert.equal(resolveBackendPath("/api/admin/templates/assets", "POST"), "/admin/templates/assets");
+  assert.equal(resolveBackendPath("/api/admin/templates/video-assets", "POST"), "/admin/templates/video-assets");
   assert.equal(resolveBackendPath("/api/admin/templates/t1", "GET"), "/admin/templates/t1");
   assert.equal(resolveBackendPath("/api/admin/templates/t1", "PATCH"), "/admin/templates/t1");
   assert.equal(resolveBackendPath("/api/admin/templates/t1", "DELETE"), "/admin/templates/t1");

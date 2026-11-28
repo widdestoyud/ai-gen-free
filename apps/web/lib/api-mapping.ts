@@ -207,6 +207,12 @@ export const API_MAPPINGS: readonly ApiRouteMapping[] = [
     method: "GET",
     description: "Stream berkas cover template untuk kartu galeri studio",
   },
+  {
+    FE: "/api/templates/:id/video",
+    BE: "/customer/templates/:id/video",
+    method: "GET",
+    description: "Stream berkas video preview template untuk kartu galeri studio",
+  },
 
   // -------------------------------------------------------------
   // 2. Auth & Pelanggan (Registrasi, OTP, Reset Password)
@@ -608,6 +614,12 @@ export const API_MAPPINGS: readonly ApiRouteMapping[] = [
     description: "Unggah atau impor aset gambar template oleh admin",
   },
   {
+    FE: "/api/admin/templates/video-assets",
+    BE: "/admin/templates/video-assets",
+    method: "POST",
+    description: "Unggah video preview template oleh admin (maks 50 MB)",
+  },
+  {
     FE: "/api/admin/templates/:id",
     BE: "/admin/templates/:id",
     method: "GET",
@@ -918,6 +930,9 @@ export function resolveBackendPath(fePath: string, method = "GET"): string {
   const templateCoverFileMatch = m === "GET" ? path.match(/^\/api\/templates\/([^/]+)\/cover$/) : null;
   if (templateCoverFileMatch) return `/customer/templates/${templateCoverFileMatch[1]}/cover` + search;
 
+  const templateVideoFileMatch = m === "GET" ? path.match(/^\/api\/templates\/([^/]+)\/video$/) : null;
+  if (templateVideoFileMatch) return `/customer/templates/${templateVideoFileMatch[1]}/video` + search;
+
   const templateImgFileMatch = m === "GET" ? path.match(/^\/api\/templates\/images\/([^/]+)\/file$/) : null;
   if (templateImgFileMatch) return `/customer/templates/images/${templateImgFileMatch[1]}/file` + search;
 
@@ -925,7 +940,9 @@ export function resolveBackendPath(fePath: string, method = "GET"): string {
   if (templateUseMatch) return `/customer/templates/${templateUseMatch[1]}/use` + search;
 
   const adminTemplateDetailMatch =
-    (m === "GET" || m === "PATCH" || m === "DELETE") && path !== "/api/admin/templates/assets"
+    (m === "GET" || m === "PATCH" || m === "DELETE") &&
+    path !== "/api/admin/templates/assets" &&
+    path !== "/api/admin/templates/video-assets"
       ? path.match(/^\/api\/admin\/templates\/([^/]+)$/)
       : null;
   if (adminTemplateDetailMatch) return `/admin/templates/${adminTemplateDetailMatch[1]}` + search;

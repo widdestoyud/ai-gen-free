@@ -28,6 +28,7 @@ import { queryKeys } from "@/lib/query-keys";
 import {
   pickTemplateModelId,
   resequenceRefs,
+  resolveTemplateStudioMode,
   templateToStudioRefs,
   type ComposerSnapshot,
   type CustomerTemplate,
@@ -1323,7 +1324,7 @@ export function useGenerateStudio(props?: {
 
   function applyTemplate(t: CustomerTemplate): void {
     const nextRefs = templateToStudioRefs(t);
-    const nextMode: "t2i" | "i2i" = nextRefs.length > 0 ? "i2i" : "t2i";
+    const { mediaType: nextMediaType, mode: nextMode } = resolveTemplateStudioMode(t, nextRefs.length);
     const nextSpicyFilter: "normal" | "spicy" = t.isSpicy ? "spicy" : "normal";
     const targetCatalog = filterModels(models, nextMode, nextSpicyFilter);
     const fallbackModelId = pickInitialModel(targetCatalog, nextMode, nextSpicyFilter, defaults);
@@ -1336,7 +1337,7 @@ export function useGenerateStudio(props?: {
     prevModeRef.current = nextMode;
     prevSpicyRef.current = nextSpicyFilter;
 
-    setMediaType("image");
+    setMediaType(nextMediaType);
     setSpicyFilter(nextSpicyFilter);
     setSelectedRefs(nextRefs);
     setPrompt(t.prompt);

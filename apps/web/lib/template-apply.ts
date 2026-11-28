@@ -14,6 +14,8 @@ export type CustomerTemplate = {
   prompt: string;
   category: string | null;
   modelId: string | null;
+  mediaType?: "image" | "video";
+  videoUrl?: string | null;
   aspectRatio: string;
   isSpicy: boolean;
   coverUrl: string;
@@ -66,6 +68,28 @@ export function getTemplateAspectRatio(
   }
 
   return "3 / 4";
+}
+
+/**
+ * Memetakan tipe media dan jumlah referensi template menjadi mode studio yang tepat:
+ * - Template video: "i2v" jika memiliki gambar referensi awal, "t2v" jika tanpa referensi.
+ * - Template gambar: "i2i" jika memiliki gambar referensi, "t2i" jika tanpa referensi.
+ */
+export function resolveTemplateStudioMode(
+  template: { mediaType?: "image" | "video" | null },
+  refCount: number,
+): { mediaType: "image" | "video"; mode: "t2i" | "i2i" | "t2v" | "i2v" } {
+  const isVideo = template.mediaType === "video";
+  if (isVideo) {
+    return {
+      mediaType: "video",
+      mode: refCount > 0 ? "i2v" : "t2v",
+    };
+  }
+  return {
+    mediaType: "image",
+    mode: refCount > 0 ? "i2i" : "t2i",
+  };
 }
 
 export type ComposerSnapshot = {

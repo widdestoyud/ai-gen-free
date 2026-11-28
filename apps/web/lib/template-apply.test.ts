@@ -5,6 +5,7 @@ import {
   needsOverwriteConfirm,
   pickTemplateModelId,
   resolveSpicyGate,
+  resolveTemplateStudioMode,
   templateToStudioRefs,
   type ComposerSnapshot,
   type CustomerTemplate,
@@ -155,4 +156,12 @@ test("getTemplateAspectRatio returns numeric ratio or fallback", () => {
   assert.equal(getTemplateAspectRatio({ ...tplFixture, coverWidth: 1080, coverHeight: 1920 }), "9 / 16");
   assert.equal(getTemplateAspectRatio({ ...tplFixture, coverWidth: 0, coverHeight: 0, aspectRatio: "16:9" }), "16 / 9");
   assert.equal(getTemplateAspectRatio({ ...tplFixture, coverWidth: undefined, coverHeight: undefined, aspectRatio: "invalid" }), "3 / 4");
+});
+
+test("resolveTemplateStudioMode maps image and video templates with or without refs", () => {
+  assert.deepEqual(resolveTemplateStudioMode({ mediaType: "image" }, 0), { mediaType: "image", mode: "t2i" });
+  assert.deepEqual(resolveTemplateStudioMode({ mediaType: "image" }, 2), { mediaType: "image", mode: "i2i" });
+  assert.deepEqual(resolveTemplateStudioMode({ mediaType: "video" }, 0), { mediaType: "video", mode: "t2v" });
+  assert.deepEqual(resolveTemplateStudioMode({ mediaType: "video" }, 1), { mediaType: "video", mode: "i2v" });
+  assert.deepEqual(resolveTemplateStudioMode({}, 0), { mediaType: "image", mode: "t2i" });
 });
