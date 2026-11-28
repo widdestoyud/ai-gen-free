@@ -5,7 +5,7 @@ import cookie from "@fastify/cookie";
 import multipart from "@fastify/multipart";
 import { Queue } from "bullmq";
 import IORedis from "ioredis";
-import { ErrorCodes, PaymentGatewayDriver, AppError } from "@ai-gen-free/core";
+import { ErrorCodes, PaymentGatewayDriver, AppError, UploadConfig } from "@ai-gen-free/core";
 import { AuthError } from "./auth/service.js";
 import { prisma } from "@ai-gen-free/db";
 import { createObjectStorageFromEnv, objectStorageParamsFromEnv } from "@ai-gen-free/storage";
