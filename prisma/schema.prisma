@@ -443,6 +443,8 @@ model Template {
   modelId         String?
   mediaType       String          @default("image")
   videoStorageKey String?
+  videoDuration   String?
+  videoResolution String?
   aspectRatio     String          @default("1:1")
   isSpicy         Boolean         @default(false)
   isActive        Boolean         @default(true)
