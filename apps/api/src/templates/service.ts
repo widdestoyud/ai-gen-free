@@ -19,6 +19,8 @@ import {
   type CustomerListQuery,
   type TemplateInput,
   type TemplateMediaType,
+  type TemplateVideoDuration,
+  type TemplateVideoResolution,
 } from "./parse.js";
 
 const VALID_MODEL_ID_SET = new Set<string>(TEMPLATE_MODEL_IDS);
@@ -42,6 +44,8 @@ export type CustomerTemplateView = {
   modelId: string | null;
   mediaType: TemplateMediaType;
   videoUrl: string | null;
+  videoDuration: TemplateVideoDuration | null;
+  videoResolution: TemplateVideoResolution | null;
   aspectRatio: string;
   isSpicy: boolean;
   coverUrl: string;
@@ -101,6 +105,8 @@ export type CustomerTemplateRowInput = {
   modelId: string | null;
   mediaType?: string;
   videoStorageKey?: string | null;
+  videoDuration?: string | null;
+  videoResolution?: string | null;
   aspectRatio: string;
   isSpicy: boolean;
   coverStorageKey: string;
@@ -193,6 +199,16 @@ export async function toCustomerView(
 
   const isVideo = row.mediaType === "video";
   const videoUrl = isVideo && row.videoStorageKey ? `/api/templates/${row.id}/video` : null;
+  const videoDuration: TemplateVideoDuration | null = isVideo
+    ? row.videoDuration === "10s" || row.videoDuration === "15s"
+      ? row.videoDuration
+      : "6s"
+    : null;
+  const videoResolution: TemplateVideoResolution | null = isVideo
+    ? row.videoResolution === "720p" || row.videoResolution === "1080p"
+      ? row.videoResolution
+      : "480p"
+    : null;
 
   return {
     id: row.id,
@@ -202,6 +218,8 @@ export async function toCustomerView(
     modelId: safeModelId,
     mediaType: isVideo ? "video" : "image",
     videoUrl,
+    videoDuration,
+    videoResolution,
     aspectRatio: row.aspectRatio,
     isSpicy: row.isSpicy,
     coverUrl,
@@ -485,6 +503,8 @@ export function createTemplateService(deps: {
             modelId: input.modelId,
             mediaType: input.mediaType,
             videoStorageKey: input.videoKey,
+            videoDuration: input.videoDuration,
+            videoResolution: input.videoResolution,
             aspectRatio: input.aspectRatio,
             isSpicy: input.isSpicy,
             isActive: input.isActive,
@@ -562,6 +582,8 @@ export function createTemplateService(deps: {
             modelId: input.modelId,
             mediaType: input.mediaType,
             videoStorageKey: input.videoKey,
+            videoDuration: input.videoDuration,
+            videoResolution: input.videoResolution,
             aspectRatio: input.aspectRatio,
             isSpicy: input.isSpicy,
             isActive: input.isActive,

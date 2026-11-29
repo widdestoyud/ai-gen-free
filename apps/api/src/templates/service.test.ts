@@ -56,6 +56,8 @@ type FakeTemplateRecord = {
   modelId: string | null;
   mediaType: string;
   videoStorageKey: string | null;
+  videoDuration?: string | null;
+  videoResolution?: string | null;
   aspectRatio: string;
   isSpicy: boolean;
   isActive: boolean;
@@ -140,6 +142,8 @@ function createFakeDb(seed?: {
           modelId: data.modelId ?? null,
           mediaType: data.mediaType ?? "image",
           videoStorageKey: data.videoStorageKey ?? null,
+          videoDuration: data.videoDuration ?? null,
+          videoResolution: data.videoResolution ?? null,
           aspectRatio: data.aspectRatio ?? "1:1",
           isSpicy: Boolean(data.isSpicy),
           isActive: data.isActive ?? true,
@@ -179,6 +183,8 @@ function createFakeDb(seed?: {
           modelId: data.modelId !== undefined ? data.modelId : cur.modelId,
           mediaType: data.mediaType !== undefined ? data.mediaType : cur.mediaType,
           videoStorageKey: data.videoStorageKey !== undefined ? data.videoStorageKey : cur.videoStorageKey,
+          videoDuration: data.videoDuration !== undefined ? data.videoDuration : cur.videoDuration,
+          videoResolution: data.videoResolution !== undefined ? data.videoResolution : cur.videoResolution,
           aspectRatio: data.aspectRatio ?? cur.aspectRatio,
           isSpicy: data.isSpicy ?? cur.isSpicy,
           isActive: data.isActive ?? cur.isActive,
@@ -644,6 +650,8 @@ test("video template lifecycle: adminCreate, toCustomerView, adminUpdate, getVid
     modelId: "video-standard",
     mediaType: "video",
     videoKey: "templates/vid123.webm",
+    videoDuration: "10s",
+    videoResolution: "720p",
     aspectRatio: "16:9",
     isSpicy: false,
     isActive: true,
@@ -655,6 +663,8 @@ test("video template lifecycle: adminCreate, toCustomerView, adminUpdate, getVid
   assert.equal(created.mediaType, "video");
   assert.equal(created.videoKey, "templates/vid123.webm");
   assert.equal(created.videoUrl, `/api/templates/${created.id}/video`);
+  assert.equal(created.videoDuration, "10s");
+  assert.equal(created.videoResolution, "720p");
 
   // 2. toCustomerView returns videoUrl and mediaType
   const custView = await toCustomerView(
@@ -667,6 +677,8 @@ test("video template lifecycle: adminCreate, toCustomerView, adminUpdate, getVid
   );
   assert.equal(custView.mediaType, "video");
   assert.equal(custView.videoUrl, `/api/templates/${created.id}/video`);
+  assert.equal(custView.videoDuration, "10s");
+  assert.equal(custView.videoResolution, "720p");
 
   // 3. getVideoFile streams video bytes
   const streamResult = await service.getVideoFile("u-safe", created.id, storage);

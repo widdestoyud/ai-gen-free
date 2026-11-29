@@ -90,6 +90,8 @@ test("parseTemplateInput supports mediaType video with videoKey and rejects miss
   assert.equal(validVideo.mediaType, "video");
   assert.equal(validVideo.videoKey, "templates/clip123.mp4");
   assert.equal(validVideo.modelId, "video-standard");
+  assert.equal(validVideo.videoDuration, "6s");
+  assert.equal(validVideo.videoResolution, "480p");
 
   // Missing videoKey when mediaType is video -> throws VALIDATION_ERROR
   assert.throws(
@@ -162,6 +164,67 @@ test("parseTemplateInput supports mediaType video with videoKey and rejects miss
   });
   assert.equal(photo.mediaType, "image");
   assert.equal(photo.videoKey, null);
+});
+
+test("parseTemplateInput defaults and validates videoDuration and videoResolution for video templates, forces null for image templates", () => {
+  const videoDefault = parseTemplateInput({
+    title: "Vid Default",
+    prompt: "Ocean waves",
+    mediaType: "video",
+    videoKey: "templates/c1234567890abcdef.mp4",
+    cover: { key: "templates/c1234567890abcdef.webp", width: 720, height: 1280 },
+  });
+  assert.equal(videoDefault.videoDuration, "6s");
+  assert.equal(videoDefault.videoResolution, "480p");
+
+  const videoCustom = parseTemplateInput({
+    title: "Vid HD",
+    prompt: "Ocean waves",
+    mediaType: "video",
+    videoKey: "templates/c1234567890abcdef.mp4",
+    videoDuration: "10s",
+    videoResolution: "1080p",
+    cover: { key: "templates/c1234567890abcdef.webp", width: 1080, height: 1920 },
+  });
+  assert.equal(videoCustom.videoDuration, "10s");
+  assert.equal(videoCustom.videoResolution, "1080p");
+
+  const imageIgnored = parseTemplateInput({
+    title: "Photo",
+    prompt: "Portrait",
+    mediaType: "image",
+    videoDuration: "10s",
+    videoResolution: "1080p",
+    cover: { key: "templates/c1234567890abcdef.webp", width: 1024, height: 1024 },
+  });
+  assert.equal(imageIgnored.videoDuration, null);
+  assert.equal(imageIgnored.videoResolution, null);
+
+  assert.throws(
+    () =>
+      parseTemplateInput({
+        title: "Bad Dur",
+        prompt: "Ocean",
+        mediaType: "video",
+        videoKey: "templates/c1234567890abcdef.mp4",
+        videoDuration: "5s",
+        cover: { key: "templates/c1234567890abcdef.webp", width: 720, height: 1280 },
+      }),
+    isValidation,
+  );
+
+  assert.throws(
+    () =>
+      parseTemplateInput({
+        title: "Bad Res",
+        prompt: "Ocean",
+        mediaType: "video",
+        videoKey: "templates/c1234567890abcdef.mp4",
+        videoResolution: "4k",
+        cover: { key: "templates/c1234567890abcdef.webp", width: 720, height: 1280 },
+      }),
+    isValidation,
+  );
 });
 
 test("parseAdminListQuery parses mediaType filter", () => {

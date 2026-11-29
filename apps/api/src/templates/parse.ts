@@ -28,9 +28,16 @@ export const TEMPLATE_MODEL_IDS = [
 
 export type TemplateMediaType = "image" | "video";
 
+export const TEMPLATE_VIDEO_DURATIONS = ["6s", "10s", "15s"] as const;
+export const TEMPLATE_VIDEO_RESOLUTIONS = ["480p", "720p", "1080p"] as const;
+export type TemplateVideoDuration = (typeof TEMPLATE_VIDEO_DURATIONS)[number];
+export type TemplateVideoResolution = (typeof TEMPLATE_VIDEO_RESOLUTIONS)[number];
+
 const VALID_PHOTO_MODEL_IDS = new Set<string>(TEMPLATE_PHOTO_MODEL_IDS);
 const VALID_VIDEO_MODEL_IDS = new Set<string>(TEMPLATE_VIDEO_MODEL_IDS);
 const VALID_MODEL_IDS = new Set<string>(TEMPLATE_MODEL_IDS);
+const VALID_VIDEO_DURATIONS = new Set<string>(TEMPLATE_VIDEO_DURATIONS);
+const VALID_VIDEO_RESOLUTIONS = new Set<string>(TEMPLATE_VIDEO_RESOLUTIONS);
 const VALID_ASPECT_RATIOS = new Set([
   "1:1",
   "16:9",
@@ -59,6 +66,8 @@ export type TemplateInput = {
   modelId: string | null;
   mediaType: TemplateMediaType;
   videoKey: string | null;
+  videoDuration: TemplateVideoDuration | null;
+  videoResolution: TemplateVideoResolution | null;
   aspectRatio: string;
   isSpicy: boolean;
   isActive: boolean;
@@ -156,6 +165,32 @@ function parseVideoKey(value: unknown, mediaType: TemplateMediaType): string | n
   return value;
 }
 
+function parseVideoDuration(value: unknown, mediaType: TemplateMediaType): TemplateVideoDuration | null {
+  if (mediaType === "image") {
+    return null;
+  }
+  if (value === undefined || value === null || value === "") {
+    return "6s";
+  }
+  if (typeof value !== "string" || !VALID_VIDEO_DURATIONS.has(value)) {
+    throw new AppError(ErrorCodes.VALIDATION_ERROR, "Durasi video tidak valid (6s, 10s, 15s)");
+  }
+  return value as TemplateVideoDuration;
+}
+
+function parseVideoResolution(value: unknown, mediaType: TemplateMediaType): TemplateVideoResolution | null {
+  if (mediaType === "image") {
+    return null;
+  }
+  if (value === undefined || value === null || value === "") {
+    return "480p";
+  }
+  if (typeof value !== "string" || !VALID_VIDEO_RESOLUTIONS.has(value)) {
+    throw new AppError(ErrorCodes.VALIDATION_ERROR, "Resolusi video tidak valid (480p, 720p, 1080p)");
+  }
+  return value as TemplateVideoResolution;
+}
+
 function parseAspectRatio(value: unknown): string {
   if (value === undefined) return "1:1";
   if (typeof value !== "string" || !VALID_ASPECT_RATIOS.has(value)) {
@@ -251,6 +286,8 @@ export function parseTemplateInput(raw: unknown): TemplateInput {
 
   const mediaType = parseMediaType(raw.mediaType);
   const videoKey = parseVideoKey(raw.videoKey, mediaType);
+  const videoDuration = parseVideoDuration(raw.videoDuration, mediaType);
+  const videoResolution = parseVideoResolution(raw.videoResolution, mediaType);
 
   return {
     title: requireTrimmedString(raw.title, MAX_TITLE_LENGTH, `Judul wajib diisi (1–${MAX_TITLE_LENGTH} karakter)`),
@@ -259,6 +296,8 @@ export function parseTemplateInput(raw: unknown): TemplateInput {
     modelId: parseOptionalModelId(raw.modelId, mediaType),
     mediaType,
     videoKey,
+    videoDuration,
+    videoResolution,
     aspectRatio: parseAspectRatio(raw.aspectRatio),
     isSpicy: parseOptionalBoolean(raw.isSpicy, false, "isSpicy"),
     isActive: parseOptionalBoolean(raw.isActive, true, "isActive"),
