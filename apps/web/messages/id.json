@@ -984,6 +984,8 @@
       "media_type_photo": "Foto",
       "media_type_video": "Video",
       "field_video_preview": "Video Preview (MP4 / WebM / GIF)",
+      "field_video_duration": "Durasi Video",
+      "field_video_resolution": "Resolusi Video",
       "dropzone_video_hint": "Klik atau tarik file video ke sini (otomatis ekstrak thumbnail)",
       "dropzone_video_formats": "MP4, WebM, atau GIF — maks. {maxMb} MB",
       "extracting_poster": "Mengekstrak thumbnail & mengunggah video...",

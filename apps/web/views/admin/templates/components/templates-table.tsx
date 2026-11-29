@@ -322,6 +322,16 @@ export function TemplatesTable({
                         VIDEO
                       </Badge>
                     ) : null}
+                    {item.mediaType === "video" && item.videoDuration ? (
+                      <Badge size="xs" variant="light" color="grape">
+                        {item.videoDuration}
+                      </Badge>
+                    ) : null}
+                    {item.mediaType === "video" && item.videoResolution ? (
+                      <Badge size="xs" variant="light" color="cyan">
+                        {item.videoResolution}
+                      </Badge>
+                    ) : null}
                     {item.modelId ? (
                       <Badge size="xs" variant="light" color="blue">
                         {item.modelId}
@@ -429,6 +439,16 @@ export function TemplatesTable({
                       {item.mediaType === "video" ? (
                         <Badge size="xs" variant="filled" color="pink">
                           VIDEO
+                        </Badge>
+                      ) : null}
+                      {item.mediaType === "video" && item.videoDuration ? (
+                        <Badge size="xs" variant="light" color="grape">
+                          {item.videoDuration}
+                        </Badge>
+                      ) : null}
+                      {item.mediaType === "video" && item.videoResolution ? (
+                        <Badge size="xs" variant="light" color="cyan">
+                          {item.videoResolution}
                         </Badge>
                       ) : null}
                       {item.category ? (

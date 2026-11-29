@@ -25,10 +25,14 @@ import {
   TEMPLATE_PHOTO_MODEL_IDS,
   TEMPLATE_VIDEO_MODEL_IDS,
   TEMPLATE_MODEL_IDS,
+  TEMPLATE_VIDEO_DURATIONS,
+  TEMPLATE_VIDEO_RESOLUTIONS,
   type AdminTemplate,
   type TemplateAssetValue,
   type TemplateFormPayload,
   type TemplateMediaType,
+  type TemplateVideoDuration,
+  type TemplateVideoResolution,
 } from "../types";
 import { TemplateImagePicker } from "./template-image-picker";
 import { TemplateVideoPicker } from "./template-video-picker";
@@ -74,6 +78,8 @@ export function TemplateFormModal({
   const [mediaType, setMediaType] = useState<TemplateMediaType>(defaultMediaType);
   const [videoKey, setVideoKey] = useState<string | null>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [videoDuration, setVideoDuration] = useState<TemplateVideoDuration>("6s");
+  const [videoResolution, setVideoResolution] = useState<TemplateVideoResolution>("480p");
   const [modelId, setModelId] = useState("");
   const [aspectRatio, setAspectRatio] = useState("1:1");
   const [modeValue, setModeValue] = useState<"safe" | "spicy">("safe");
@@ -93,6 +99,8 @@ export function TemplateFormModal({
       setMediaType(template.mediaType ?? "image");
       setVideoKey(template.videoKey ?? null);
       setVideoUrl(template.videoUrl ?? null);
+      setVideoDuration(template.videoDuration ?? "6s");
+      setVideoResolution(template.videoResolution ?? "480p");
       setModelId(template.modelId ?? "");
       setAspectRatio(template.aspectRatio || "1:1");
       setModeValue(template.isSpicy ? "spicy" : "safe");
@@ -118,6 +126,8 @@ export function TemplateFormModal({
       setMediaType(defaultMediaType);
       setVideoKey(null);
       setVideoUrl(null);
+      setVideoDuration("6s");
+      setVideoResolution("480p");
       setModelId("");
       setAspectRatio("1:1");
       setModeValue("safe");
@@ -209,6 +219,8 @@ export function TemplateFormModal({
       modelId: modelId || null,
       mediaType,
       videoKey: mediaType === "video" ? videoKey : null,
+      videoDuration: mediaType === "video" ? videoDuration : null,
+      videoResolution: mediaType === "video" ? videoResolution : null,
       aspectRatio,
       isSpicy: modeValue === "spicy",
       isActive,
@@ -342,6 +354,34 @@ export function TemplateFormModal({
             />
           </Stack>
         </Group>
+
+        {mediaType === "video" ? (
+          <Group grow align="flex-end">
+            <Stack gap={4}>
+              <Text size="sm" fw={500}>
+                {t("templates.field_video_duration")}
+              </Text>
+              <SegmentedControl
+                value={videoDuration}
+                onChange={(val) => setVideoDuration(val as TemplateVideoDuration)}
+                disabled={busy}
+                data={TEMPLATE_VIDEO_DURATIONS.map((d) => ({ value: d, label: d }))}
+              />
+            </Stack>
+
+            <Stack gap={4}>
+              <Text size="sm" fw={500}>
+                {t("templates.field_video_resolution")}
+              </Text>
+              <SegmentedControl
+                value={videoResolution}
+                onChange={(val) => setVideoResolution(val as TemplateVideoResolution)}
+                disabled={busy}
+                data={TEMPLATE_VIDEO_RESOLUTIONS.map((r) => ({ value: r, label: r }))}
+              />
+            </Stack>
+          </Group>
+        ) : null}
 
         <Group justify="space-between" align="center">
           <NumberInput

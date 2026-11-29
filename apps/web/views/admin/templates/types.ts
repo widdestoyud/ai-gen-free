@@ -3,6 +3,11 @@ export const MAX_TEMPLATE_VIDEO_MB = 50;
 
 export type TemplateMediaType = "image" | "video";
 
+export const TEMPLATE_VIDEO_DURATIONS = ["6s", "10s", "15s"] as const;
+export const TEMPLATE_VIDEO_RESOLUTIONS = ["480p", "720p", "1080p"] as const;
+export type TemplateVideoDuration = (typeof TEMPLATE_VIDEO_DURATIONS)[number];
+export type TemplateVideoResolution = (typeof TEMPLATE_VIDEO_RESOLUTIONS)[number];
+
 export type TemplateAssetValue = {
   key: string;
   url: string;
@@ -30,6 +35,8 @@ export type AdminTemplate = {
   mediaType: TemplateMediaType;
   videoKey: string | null;
   videoUrl: string | null;
+  videoDuration: TemplateVideoDuration | null;
+  videoResolution: TemplateVideoResolution | null;
   aspectRatio: string;
   isSpicy: boolean;
   coverUrl: string;
@@ -68,6 +75,8 @@ export type TemplateFormPayload = {
   modelId: string | null;
   mediaType: TemplateMediaType;
   videoKey: string | null;
+  videoDuration: TemplateVideoDuration | null;
+  videoResolution: TemplateVideoResolution | null;
   aspectRatio: string;
   isSpicy: boolean;
   isActive: boolean;

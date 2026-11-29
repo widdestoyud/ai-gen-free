@@ -984,6 +984,8 @@
       "media_type_photo": "Photo",
       "media_type_video": "Video",
       "field_video_preview": "Video Preview (MP4 / WebM / GIF)",
+      "field_video_duration": "Video Duration",
+      "field_video_resolution": "Video Resolution",
       "dropzone_video_hint": "Click or drag a video file here (auto-extracts thumbnail)",
       "dropzone_video_formats": "MP4, WebM, or GIF — max {maxMb} MB",
       "extracting_poster": "Extracting thumbnail & uploading video...",
