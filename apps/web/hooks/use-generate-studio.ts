@@ -29,6 +29,7 @@ import {
   pickTemplateModelId,
   resequenceRefs,
   resolveTemplateStudioMode,
+  resolveTemplateVideoConfig,
   templateToStudioRefs,
   type ComposerSnapshot,
   type CustomerTemplate,
@@ -1345,6 +1346,12 @@ export function useGenerateStudio(props?: {
     setMentionOpen(false);
     if (nextModelId) {
       setModelId(nextModelId);
+    }
+
+    const videoCfg = resolveTemplateVideoConfig(t);
+    if (videoCfg) {
+      setVideoDuration(videoCfg.videoDuration);
+      setVideoResolution(videoCfg.videoResolution);
     }
 
     lastApplied.current = {

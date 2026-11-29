@@ -16,6 +16,8 @@ export type CustomerTemplate = {
   modelId: string | null;
   mediaType?: "image" | "video";
   videoUrl?: string | null;
+  videoDuration?: "6s" | "10s" | "15s" | null;
+  videoResolution?: "480p" | "720p" | "1080p" | null;
   aspectRatio: string;
   isSpicy: boolean;
   coverUrl: string;
@@ -90,6 +92,29 @@ export function resolveTemplateStudioMode(
     mediaType: "image",
     mode: refCount > 0 ? "i2i" : "t2i",
   };
+}
+
+const VALID_DURATIONS = new Set<"6s" | "10s" | "15s">(["6s", "10s", "15s"]);
+const VALID_RESOLUTIONS = new Set<"480p" | "720p" | "1080p">(["480p", "720p", "1080p"]);
+
+/**
+ * Menghitung konfigurasi durasi dan resolusi yang siap diterapkan ke studio dari template:
+ * - Mengembalikan null jika template adalah image
+ * - Memvalidasi durasi & resolusi terhadap whitelist kanonik dengan fallback aman "6s" & "480p"
+ */
+export function resolveTemplateVideoConfig(
+  template: Pick<CustomerTemplate, "mediaType" | "videoDuration" | "videoResolution">,
+): { videoDuration: "6s" | "10s" | "15s"; videoResolution: "480p" | "720p" | "1080p" } | null {
+  if (template.mediaType !== "video") return null;
+  const videoDuration =
+    template.videoDuration && VALID_DURATIONS.has(template.videoDuration)
+      ? template.videoDuration
+      : "6s";
+  const videoResolution =
+    template.videoResolution && VALID_RESOLUTIONS.has(template.videoResolution)
+      ? template.videoResolution
+      : "480p";
+  return { videoDuration, videoResolution };
 }
 
 export type ComposerSnapshot = {

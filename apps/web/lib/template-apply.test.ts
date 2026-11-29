@@ -6,6 +6,7 @@ import {
   pickTemplateModelId,
   resolveSpicyGate,
   resolveTemplateStudioMode,
+  resolveTemplateVideoConfig,
   templateToStudioRefs,
   type ComposerSnapshot,
   type CustomerTemplate,
@@ -164,4 +165,33 @@ test("resolveTemplateStudioMode maps image and video templates with or without r
   assert.deepEqual(resolveTemplateStudioMode({ mediaType: "video" }, 0), { mediaType: "video", mode: "t2v" });
   assert.deepEqual(resolveTemplateStudioMode({ mediaType: "video" }, 1), { mediaType: "video", mode: "i2v" });
   assert.deepEqual(resolveTemplateStudioMode({}, 0), { mediaType: "image", mode: "t2i" });
+});
+
+test("resolveTemplateVideoConfig returns canonical duration and resolution for video templates and null for image templates", () => {
+  assert.deepEqual(
+    resolveTemplateVideoConfig({
+      mediaType: "video",
+      videoDuration: "15s",
+      videoResolution: "1080p",
+    }),
+    { videoDuration: "15s", videoResolution: "1080p" },
+  );
+
+  assert.deepEqual(
+    resolveTemplateVideoConfig({
+      mediaType: "video",
+      videoDuration: null,
+      videoResolution: undefined,
+    }),
+    { videoDuration: "6s", videoResolution: "480p" },
+  );
+
+  assert.equal(
+    resolveTemplateVideoConfig({
+      mediaType: "image",
+      videoDuration: "10s",
+      videoResolution: "720p",
+    }),
+    null,
+  );
 });
