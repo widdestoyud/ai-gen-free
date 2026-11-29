@@ -96,6 +96,7 @@
 }
 
 .previewThumbWrap {
+  position: relative;
   width: 60px;
   height: 80px;
   border-radius: var(--mantine-radius-sm);

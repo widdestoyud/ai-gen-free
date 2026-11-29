@@ -117,7 +117,6 @@ export function TemplateVideoPicker({
 }: TemplateVideoPickerProps) {
   const t = useI18n("admin");
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const previewVideoRef = useRef<HTMLVideoElement>(null);
 
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -289,46 +288,12 @@ export function TemplateVideoPicker({
       {hasValue && cover ? (
         <div className={classes.previewCard}>
           <div className={classes.previewInfo}>
-            <div
-              className={classes.previewThumbWrap}
-              onMouseEnter={() => previewVideoRef.current?.play().catch(() => {})}
-              onMouseLeave={() => {
-                if (previewVideoRef.current) {
-                  previewVideoRef.current.pause();
-                  previewVideoRef.current.currentTime = 0;
-                }
-              }}
-            >
+            <div className={classes.previewThumbWrap}>
               <img
                 src={cover.url}
                 alt={label}
-                className={classes.previewThumb}
+                className={classes.previewImg}
               />
-              {videoUrl ? (
-                <video
-                  ref={previewVideoRef}
-                  src={videoUrl}
-                  poster={cover.url}
-                  muted
-                  loop
-                  playsInline
-                  style={{
-                    position: "absolute",
-                    inset: 0,
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                    opacity: 0,
-                    transition: "opacity 200ms ease",
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.opacity = "1";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.opacity = "0";
-                  }}
-                />
-              ) : null}
             </div>
             <div className={classes.previewMeta}>
               <Group gap={6} wrap="wrap">
