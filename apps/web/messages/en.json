@@ -308,7 +308,14 @@
       "zoom_in": "Zoom In (+)",
       "zoom_out": "Zoom Out (-)",
       "zoom_reset": "Reset Size"
-    }
+    },
+    "spicy_cta": {
+      "hint": "Your prompt or image likely contains adult content that Standard mode does not support. For looser prompts, use Spicy mode (18+).",
+      "button": "Use Spicy Mode",
+      "notice": "Adult content (18+) only. Content involving minors is prohibited in every mode.",
+      "switched": "Spicy mode is on. Your prompt and image are kept — click Generate to try again."
+    },
+    "spicy_locked_tooltip": "For looser prompts (18+). Click to enable."
   },
   "packages": {
     "starter": {

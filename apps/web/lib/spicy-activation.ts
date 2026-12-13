@@ -24,3 +24,15 @@ export function shouldOfferSpicyCta(input: { errorCode: string | null | undefine
   if (input.modelIsSpicy || !input.errorCode) return false;
   return POLICY_ERROR_CODES.has(input.errorCode);
 }
+
+/** Apakah job memakai model spicy: katalog > ID opaque (`*-spicy`) > filter studio saat ini. */
+export function isJobModelSpicy(
+  modelId: string | null | undefined,
+  catalog: ReadonlyArray<{ modelId: string; isSpicy?: boolean }>,
+  fallback: boolean,
+): boolean {
+  if (!modelId) return fallback;
+  const entry = catalog.find((m) => m.modelId === modelId);
+  if (entry && typeof entry.isSpicy === "boolean") return entry.isSpicy;
+  return /(^|-)spicy($|-)/.test(modelId);
+}

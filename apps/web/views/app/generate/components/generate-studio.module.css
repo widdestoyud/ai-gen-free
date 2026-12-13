@@ -1319,6 +1319,10 @@
   text-align: left;
 }
 
+.spicyCta {
+  margin-top: var(--mantine-spacing-xs);
+}
+
 .previewCard {
   display: flex;
   flex-direction: column;

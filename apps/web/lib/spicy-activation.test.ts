@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveSpicyActivationStep, shouldOfferSpicyCta } from "./spicy-activation.js";
+import { isJobModelSpicy, resolveSpicyActivationStep, shouldOfferSpicyCta } from "./spicy-activation.js";
 
 test("resolveSpicyActivationStep: user tanpa tanggal lahir diarahkan ke profil", () => {
   assert.equal(
@@ -44,4 +44,24 @@ test("shouldOfferSpicyCta: error selain moderasi tidak menawarkan CTA", () => {
   assert.equal(shouldOfferSpicyCta({ errorCode: "W004", modelIsSpicy: false }), false);
   assert.equal(shouldOfferSpicyCta({ errorCode: null, modelIsSpicy: false }), false);
   assert.equal(shouldOfferSpicyCta({ errorCode: undefined, modelIsSpicy: false }), false);
+});
+
+const catalog = [
+  { modelId: "i2i-standard", isSpicy: false },
+  { modelId: "i2i-spicy", isSpicy: true },
+];
+
+test("isJobModelSpicy: memakai flag isSpicy dari katalog", () => {
+  assert.equal(isJobModelSpicy("i2i-spicy", catalog, false), true);
+  assert.equal(isJobModelSpicy("i2i-standard", catalog, true), false);
+});
+
+test("isJobModelSpicy: model di luar katalog dikenali dari ID opaque", () => {
+  assert.equal(isJobModelSpicy("t2i-spicy", catalog, false), true);
+  assert.equal(isJobModelSpicy("t2i-standard", catalog, true), false);
+});
+
+test("isJobModelSpicy: tanpa modelId memakai fallback filter studio", () => {
+  assert.equal(isJobModelSpicy(undefined, catalog, true), true);
+  assert.equal(isJobModelSpicy(undefined, catalog, false), false);
 });

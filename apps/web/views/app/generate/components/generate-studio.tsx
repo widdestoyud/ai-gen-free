@@ -6,11 +6,13 @@ import { AppLink } from "@/components/app-link";
 import { CooldownText } from "@/components/cooldown-text";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorAlert } from "@/components/error-alert";
+import { SpicyCtaAlert } from "@/components/spicy-cta-alert";
 import { UploadPolicyModal } from "@/components/upload-policy-modal";
 import { WaitAlert } from "@/components/wait-alert";
 import { getRefTag, useGenerateStudio, type StudioRef, type StudioUpload } from "@/hooks/use-generate-studio";
 import { hasLiveOutput, type JobView } from "@/lib/job-status";
 import { useI18n } from "@/lib/i18n";
+import { shouldOfferSpicyCta } from "@/lib/spicy-activation";
 import type { Model, DefaultGenerationModelsConfig } from "../types";
 import { GenerateAspectMenu } from "./generate-aspect-menu";
 import { GenerateLibraryModal } from "./generate-library-modal";
@@ -189,8 +191,18 @@ export function GenerateStudio(props?: {
               ) : (
                 <div className={classes.stageAlert}>
                   <ErrorAlert message={ctrl.error} />
+                  {shouldOfferSpicyCta({ errorCode: ctrl.errorCode, modelIsSpicy: ctrl.failedModelIsSpicy }) &&
+                  ctrl.spicyFilter !== "spicy" ? (
+                    <div className={classes.spicyCta}>
+                      <SpicyCtaAlert onActivated={() => ctrl.switchToSpicy({ fromError: true })} />
+                    </div>
+                  ) : null}
                 </div>
               )
+            ) : ctrl.spicySwitchNotice ? (
+              <Alert color="grape" variant="light" radius="md" className={classes.stageAlert}>
+                <Text size="sm">{t("spicy_cta.switched")}</Text>
+              </Alert>
             ) : null}
             {ctrl.cooldownUntil && ctrl.cooldownLeft > 0 ? (
               <Alert color="yellow" variant="light" radius="md" className={classes.stageAlert}>

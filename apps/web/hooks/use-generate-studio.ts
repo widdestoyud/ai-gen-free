@@ -25,6 +25,7 @@ import {
 } from "@/lib/aspect-ratio";
 import { uploadFileWithProgress } from "@/lib/upload";
 import { queryKeys } from "@/lib/query-keys";
+import { isJobModelSpicy } from "@/lib/spicy-activation";
 import { useWallet } from "./use-wallet";
 
 export { STUDIO_ASPECTS, getAspectMetadata, transformAspectRatioToSize, type AspectRatioId, type AspectRatioOption };
@@ -344,6 +345,7 @@ export function useGenerateStudio(props?: {
   const setSpicyFilter = (filter: "normal" | "spicy") => {
     setSpicyFilterState(filter);
     setStoredStudioConfig({ spicyFilter: filter });
+    if (filter === "normal") setSpicySwitchNotice(false);
   };
 
   const setAspectRatio = (ratio: string) => {
@@ -423,6 +425,10 @@ export function useGenerateStudio(props?: {
 
   const userCheckedRef = useRef(false);
   const completedJobIdsRef = useRef<Set<string>>(new Set());
+  /** Model (ID opaque) job aktif terakhir — untuk menentukan CTA Spicy saat gagal (ADR 0019). */
+  const activeModelIdRef = useRef<string | undefined>(undefined);
+  const [failedJobModelId, setFailedJobModelId] = useState<string | undefined>(undefined);
+  const [spicySwitchNotice, setSpicySwitchNotice] = useState(false);
   const handledUrlJobIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -760,6 +766,7 @@ export function useGenerateStudio(props?: {
         if (cancelled || !result.ok) return;
         const data = result.data;
         setActiveJob(data);
+        if (data.modelId) activeModelIdRef.current = data.modelId;
 
         if (data.status === "succeeded") {
           completedJobIdsRef.current.add(data.id);
@@ -790,6 +797,7 @@ export function useGenerateStudio(props?: {
           completedJobIdsRef.current.add(data.id);
           setError(jobErrorMessage(data.errorCode, data.errorMessage));
           setErrorCode(data.errorCode ?? "JOB_FAILED");
+          setFailedJobModelId(data.modelId ?? activeModelIdRef.current);
           setActiveJobId(null);
           setActiveJob(null);
           setJobs((prev) => [data, ...prev.filter((j) => j.id !== data.id)]);
@@ -837,6 +845,9 @@ export function useGenerateStudio(props?: {
             completedJobIdsRef.current.add(activeJobId!);
             setError(jobErrorMessage(payload.errorCode, payload.errorMessage));
             setErrorCode(payload.errorCode ?? "JOB_FAILED");
+            setFailedJobModelId(
+              (typeof payload.modelId === "string" ? payload.modelId : undefined) ?? activeModelIdRef.current,
+            );
             setActiveJobId(null);
             setActiveJob(null);
             void (async () => {
@@ -910,11 +921,24 @@ export function useGenerateStudio(props?: {
     }
   }, [jobs, lastGeneratedJob]);
 
+  /** Setelah Spicy aktif dari CTA/pill: pindah ke Spicy, prompt & gambar tetap; user klik Generate sendiri (ADR 0019). */
+  function switchToSpicy(options?: { fromError?: boolean }) {
+    setSpicyModeEnabled(true);
+    setSpicyFilter("spicy");
+    if (options?.fromError) {
+      setError("");
+      setErrorCode("");
+      setFailedJobModelId(undefined);
+      setSpicySwitchNotice(true);
+    }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!canSend) return;
     setError("");
     setErrorCode("");
+    setSpicySwitchNotice(false);
     setBusy(true);
     setLastGeneratedJob(null);
 
@@ -972,6 +996,7 @@ export function useGenerateStudio(props?: {
     const newJobId = result.data.job_id ?? result.data.id;
     if (newJobId) {
       completedJobIdsRef.current.delete(newJobId);
+      activeModelIdRef.current = modelId;
       setActiveJobId(newJobId);
       const newJob: JobView = {
         id: newJobId,
@@ -1423,6 +1448,7 @@ export function useGenerateStudio(props?: {
     aspectMeta,
     error,
     errorCode,
+    failedModelIsSpicy: isJobModelSpicy(failedJobModelId, models, spicyFilter === "spicy"),
     waiting,
     busy,
     cooldownUntil,
@@ -1469,5 +1495,7 @@ export function useGenerateStudio(props?: {
     spicyModeEnabled,
     spicyFilter,
     setSpicyFilter,
+    switchToSpicy,
+    spicySwitchNotice,
   };
 }

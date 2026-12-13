@@ -308,7 +308,14 @@
       "zoom_in": "Perbesar (+)",
       "zoom_out": "Perkecil (-)",
       "zoom_reset": "Atur Ulang Ukuran"
-    }
+    },
+    "spicy_cta": {
+      "hint": "Prompt atau gambar Anda kemungkinan memuat konten dewasa yang tidak didukung mode Standar. Untuk prompt yang lebih longgar, gunakan mode Spicy (18+).",
+      "button": "Gunakan Mode Spicy",
+      "notice": "Khusus konten dewasa 18+. Konten yang melibatkan anak di bawah umur dilarang di semua mode.",
+      "switched": "Mode Spicy aktif. Prompt dan gambar Anda tetap tersimpan — klik Generate untuk mencoba lagi."
+    },
+    "spicy_locked_tooltip": "Untuk prompt lebih longgar (18+). Klik untuk mengaktifkan."
   },
   "packages": {
     "starter": {
