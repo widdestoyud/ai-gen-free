@@ -121,4 +121,7 @@ Untuk evaluasi pasca-rilis, tambahkan filter `"createdAt" >= '<tanggal rilis>'` 
 
 ## 7. Hasil evaluasi
 
-_Diisi pada rilis + 14 hari (Task 8 rencana implementasi)._
+- **Tanggal rilis:** 2026-12-14 (commit `267f0b0`).
+- **Jadwal evaluasi:** 2026-12-28 — jalankan query (a)(b)(c) dengan filter `"createdAt" >= '2026-12-14'`.
+
+_Hasil diisi pada 2026-12-28 (Task 8 rencana implementasi)._
