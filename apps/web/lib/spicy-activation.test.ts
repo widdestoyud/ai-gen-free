@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isJobModelSpicy, resolveSpicyActivationStep, shouldOfferSpicyCta } from "./spicy-activation.js";
+import { effectiveSpicyFilter, isJobModelSpicy, resolveSpicyActivationStep, shouldOfferSpicyCta } from "./spicy-activation.js";
 
 test("resolveSpicyActivationStep: user tanpa tanggal lahir diarahkan ke profil", () => {
   assert.equal(
@@ -64,4 +64,11 @@ test("isJobModelSpicy: model di luar katalog dikenali dari ID opaque", () => {
 test("isJobModelSpicy: tanpa modelId memakai fallback filter studio", () => {
   assert.equal(isJobModelSpicy(undefined, catalog, true), true);
   assert.equal(isJobModelSpicy(undefined, catalog, false), false);
+});
+
+test("effectiveSpicyFilter: filter spicy tersimpan dipaksa normal bila Spicy Mode nonaktif", () => {
+  assert.equal(effectiveSpicyFilter("spicy", false), "normal");
+  assert.equal(effectiveSpicyFilter("normal", false), "normal");
+  assert.equal(effectiveSpicyFilter("spicy", true), "spicy");
+  assert.equal(effectiveSpicyFilter("normal", true), "normal");
 });

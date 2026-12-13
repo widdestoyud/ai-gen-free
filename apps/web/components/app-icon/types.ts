@@ -18,6 +18,7 @@ export type IconName =
   | "image"
   | "video"
   | "clock"
+  | "lock"
   | "monitor"
   | "resolution"
   | "trash"

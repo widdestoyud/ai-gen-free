@@ -25,7 +25,7 @@ import {
 } from "@/lib/aspect-ratio";
 import { uploadFileWithProgress } from "@/lib/upload";
 import { queryKeys } from "@/lib/query-keys";
-import { isJobModelSpicy } from "@/lib/spicy-activation";
+import { effectiveSpicyFilter, isJobModelSpicy } from "@/lib/spicy-activation";
 import { useWallet } from "./use-wallet";
 
 export { STUDIO_ASPECTS, getAspectMetadata, transformAspectRatioToSize, type AspectRatioId, type AspectRatioOption };
@@ -455,7 +455,10 @@ export function useGenerateStudio(props?: {
     if (userStatusQuery.data) {
       userCheckedRef.current = true;
       setUploadPolicyAccepted(Boolean(userStatusQuery.data.uploadPolicyAcceptedAt));
-      setSpicyModeEnabled(Boolean(userStatusQuery.data.spicyModeEnabled));
+      const enabled = Boolean(userStatusQuery.data.spicyModeEnabled);
+      setSpicyModeEnabled(enabled);
+      // Filter "spicy" tersimpan dari sesi lama tidak berlaku saat Spicy Mode nonaktif (ADR 0019).
+      setSpicyFilterState((prev) => effectiveSpicyFilter(prev, enabled));
     }
   }, [userStatusQuery.data]);
 

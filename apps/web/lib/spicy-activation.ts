@@ -36,3 +36,8 @@ export function isJobModelSpicy(
   if (entry && typeof entry.isSpicy === "boolean") return entry.isSpicy;
   return /(^|-)spicy($|-)/.test(modelId);
 }
+
+/** Filter studio yang berlaku: tanpa Spicy Mode aktif, filter tersimpan "spicy" tidak boleh dipakai (mencegah A031). */
+export function effectiveSpicyFilter(filter: "normal" | "spicy", spicyModeEnabled: boolean): "normal" | "spicy" {
+  return spicyModeEnabled ? filter : "normal";
+}

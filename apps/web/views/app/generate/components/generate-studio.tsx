@@ -19,6 +19,7 @@ import { GenerateLibraryModal } from "./generate-library-modal";
 import { GenerateResultModal } from "./generate-result-modal";
 import { GenerateSettingsModal } from "./generate-settings-modal";
 import { GenerateSkeleton } from "./generate-skeleton";
+import { SpicyFilterPill } from "./spicy-filter-pill";
 import { AppIcon } from "@/components/app-icon";
 import { GenerateDurationMenu, GenerateResolutionMenu } from "./generate-video-menu";
 import classes from "./generate-studio.module.css";
@@ -223,26 +224,12 @@ export function GenerateStudio(props?: {
           {/* Mobile Configs Row (Hanya muncul di mobile/tab ketika aktif mengetik / memilih gambar) */}
           {isComposerActive ? (
             <div className={classes.mobileConfigsRow}>
-              {ctrl.spicyModeEnabled ? (
-                <div className={classes.pillSegment}>
-                  <button
-                    type="button"
-                    className={`${classes.pillBtn} ${ctrl.spicyFilter === "normal" ? classes.pillBtnActive : ""}`}
-                    onClick={() => ctrl.setSpicyFilter("normal")}
-                    aria-label={t("aria.filter_standard")}
-                  >
-                    <span>{t("mode_standard")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`${classes.pillBtn} ${ctrl.spicyFilter === "spicy" ? classes.pillBtnSpicyActive : ""}`}
-                    onClick={() => ctrl.setSpicyFilter("spicy")}
-                    aria-label={t("aria.filter_spicy")}
-                  >
-                    <span>{t("mode_spicy")}</span>
-                  </button>
-                </div>
-              ) : null}
+              <SpicyFilterPill
+                spicyModeEnabled={ctrl.spicyModeEnabled}
+                filter={ctrl.spicyFilter}
+                onChange={ctrl.setSpicyFilter}
+                onActivated={() => ctrl.switchToSpicy()}
+              />
 
               {ctrl.mediaType === "video" ? (
                 <>
@@ -482,26 +469,12 @@ export function GenerateStudio(props?: {
                     </button>
                   </div>
 
-                  {ctrl.spicyModeEnabled ? (
-                    <div className={classes.pillSegment}>
-                      <button
-                        type="button"
-                        className={`${classes.pillBtn} ${ctrl.spicyFilter === "normal" ? classes.pillBtnActive : ""}`}
-                        onClick={() => ctrl.setSpicyFilter("normal")}
-                        aria-label={t("aria.filter_standard")}
-                      >
-                        <span>{t("mode_standard")}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className={`${classes.pillBtn} ${ctrl.spicyFilter === "spicy" ? classes.pillBtnSpicyActive : ""}`}
-                        onClick={() => ctrl.setSpicyFilter("spicy")}
-                        aria-label={t("aria.filter_spicy")}
-                      >
-                        <span>{t("mode_spicy")}</span>
-                      </button>
-                    </div>
-                  ) : null}
+                  <SpicyFilterPill
+                    spicyModeEnabled={ctrl.spicyModeEnabled}
+                    filter={ctrl.spicyFilter}
+                    onChange={ctrl.setSpicyFilter}
+                    onActivated={() => ctrl.switchToSpicy()}
+                  />
                 </Group>
 
                 <Group gap="xs" align="center">
@@ -631,6 +604,7 @@ export function GenerateStudio(props?: {
         spicyModeEnabled={ctrl.spicyModeEnabled}
         spicyFilter={ctrl.spicyFilter}
         onSpicyFilterChange={ctrl.setSpicyFilter}
+        onSpicyActivated={() => ctrl.switchToSpicy()}
         aspectRatio={ctrl.aspectRatio}
         onAspectRatioChange={ctrl.setAspectRatio}
         videoResolution={ctrl.videoResolution}

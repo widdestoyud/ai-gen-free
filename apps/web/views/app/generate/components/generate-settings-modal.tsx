@@ -17,6 +17,7 @@ import { STUDIO_ASPECTS } from "@/lib/aspect-ratio";
 import type { StudioRef } from "@/hooks/use-generate-studio";
 import { useI18n } from "@/lib/i18n";
 import classes from "./generate-studio.module.css";
+import { SpicyFilterPill } from "./spicy-filter-pill";
 
 const DURATIONS: Array<"6s" | "10s" | "15s"> = ["6s", "10s", "15s"];
 const RESOLUTIONS: Array<"480p" | "720p" | "1080p"> = ["480p", "720p", "1080p"];
@@ -28,6 +29,8 @@ export interface GenerateSettingsModalProps {
   spicyModeEnabled: boolean;
   spicyFilter: "normal" | "spicy";
   onSpicyFilterChange: (filter: "normal" | "spicy") => void;
+  /** Dipanggil setelah Spicy diaktifkan dari pill terkunci. */
+  onSpicyActivated: () => void;
   aspectRatio: string;
   onAspectRatioChange: (ratio: string) => void;
   videoResolution: "480p" | "720p" | "1080p";
@@ -45,6 +48,7 @@ export function GenerateSettingsModal({
   spicyModeEnabled,
   spicyFilter,
   onSpicyFilterChange,
+  onSpicyActivated,
   aspectRatio,
   onAspectRatioChange,
   videoResolution,
@@ -100,33 +104,20 @@ export function GenerateSettingsModal({
 
         <Divider color="dark.4" />
 
-        {/* Mode Standar / Spicy (hanya jika mode spicy pada profile diaktifkan) */}
-        {spicyModeEnabled ? (
-          <>
-            <Stack gap="xs">
-              <Text size="sm" fw={600} c="white">
-                {t("settings_modal.model_mode")}
-              </Text>
-              <div className={classes.settingsPillRow}>
-                <button
-                  type="button"
-                  className={`${classes.settingsPillBtn} ${spicyFilter === "normal" ? classes.settingsPillBtnActive : ""}`}
-                  onClick={() => onSpicyFilterChange("normal")}
-                >
-                  {t("mode_standard")}
-                </button>
-                <button
-                  type="button"
-                  className={`${classes.settingsPillBtn} ${spicyFilter === "spicy" ? classes.settingsPillBtnSpicyActive : ""}`}
-                  onClick={() => onSpicyFilterChange("spicy")}
-                >
-                  {t("mode_spicy")}
-                </button>
-              </div>
-            </Stack>
-            <Divider color="dark.4" />
-          </>
-        ) : null}
+        {/* Mode Standar / Spicy — terkunci bila Spicy Mode belum aktif (ADR 0019) */}
+        <Stack gap="xs">
+          <Text size="sm" fw={600} c="white">
+            {t("settings_modal.model_mode")}
+          </Text>
+          <SpicyFilterPill
+            variant="settings"
+            spicyModeEnabled={spicyModeEnabled}
+            filter={spicyFilter}
+            onChange={onSpicyFilterChange}
+            onActivated={onSpicyActivated}
+          />
+        </Stack>
+        <Divider color="dark.4" />
 
         {/* Aspek Rasio */}
         <Stack gap="xs">

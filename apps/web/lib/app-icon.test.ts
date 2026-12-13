@@ -26,6 +26,7 @@ test("ICON_REGISTRY contains valid component definitions for all registered icon
     "image",
     "video",
     "clock",
+    "lock",
     "monitor",
     "resolution",
     "trash",
