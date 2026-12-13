@@ -1,7 +1,8 @@
 "use client";
 
-import { Tooltip } from "@mantine/core";
+import { Popover, Tooltip } from "@mantine/core";
 import { AppIcon } from "@/components/app-icon";
+import { SpicyActivationNotice } from "@/components/spicy-activation-notice";
 import { SpicyConsentModal } from "@/components/spicy-consent-modal";
 import { useSpicyActivation } from "@/hooks/use-spicy-activation";
 import { useI18n } from "@/lib/i18n";
@@ -44,6 +45,7 @@ export function SpicyFilterPill({ spicyModeEnabled, filter, onChange, onActivate
     },
   });
   const locked = !spicyModeEnabled;
+  const noticeOpened = locked && !spicy.consentOpened && (Boolean(spicy.error) || spicy.needsDob);
   const standardActive = locked || filter === "normal";
 
   async function handleSpicyClick() {
@@ -80,9 +82,18 @@ export function SpicyFilterPill({ spicyModeEnabled, filter, onChange, onActivate
           <span>{t("mode_standard")}</span>
         </button>
         {locked ? (
-          <Tooltip label={spicy.error ?? t("spicy_locked_tooltip")} withArrow multiline w={220} color={spicy.error ? "red" : undefined}>
-            {spicyButton}
-          </Tooltip>
+          <Popover opened={noticeOpened} onChange={(opened) => !opened && spicy.clearNotice()} withArrow width={260} position="top">
+            <Popover.Target>
+              <span className={classes.pillTarget}>
+                <Tooltip label={t("spicy_locked_tooltip")} withArrow multiline w={220} disabled={noticeOpened}>
+                  {spicyButton}
+                </Tooltip>
+              </span>
+            </Popover.Target>
+            <Popover.Dropdown>
+              <SpicyActivationNotice error={spicy.error} needsDob={spicy.needsDob} />
+            </Popover.Dropdown>
+          </Popover>
         ) : (
           spicyButton
         )}

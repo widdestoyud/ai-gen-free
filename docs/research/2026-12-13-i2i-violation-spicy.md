@@ -65,7 +65,7 @@ sama (lihat §5), dan taksonomi terus dikumpulkan dari log yang ada.
 2. **W002 di model Spicy:** pesan lama, tanpa CTA.
 3. **Pill Spicy terkunci** di studio untuk user Spicy-off, dengan tooltip "untuk prompt lebih longgar (18+)".
 4. **Satu flow aktivasi** untuk semua pintu masuk (Profil, CTA error, pill):
-   - Belum isi tanggal lahir → diarahkan ke Profil.
+   - Belum isi tanggal lahir → pesan + tautan Profil (tab baru, agar prompt & gambar di studio tidak hilang).
    - Belum consent → modal consent eksisting.
    - Sudah consent → langsung aktif.
 5. Setelah aktif, studio pindah ke Spicy. Prompt dan gambar tetap terisi, dan user klik Generate sendiri (tanpa auto-retry).
@@ -83,7 +83,7 @@ sama (lihat §5), dan taksonomi terus dikumpulkan dari log yang ada.
 |---|---|---|
 | (a) Churn pasca-violation | User dengan ≥2 W002 i2i berturut-turut yang job terakhirnya W002 >7 hari lalu dan saldo > 0 | 2 user kena ≥2 W002 berturut-turut; 0 memenuhi definisi churn (job terakhir < 7 hari) |
 | (b) Success rate 3 percobaan i2i pertama | Per user, 3 job i2i pertama, dipisah Standar vs Spicy | Standar 2/11 (18%), Spicy 1/1 |
-| (c) Aktivasi Spicy per sumber | `profile.updated` yang mengubah `spicyModeEnabled`, dikelompokkan per `metadata.spicyModeSource` | 12 perubahan, semuanya tanpa sumber (fitur belum ada) |
+| (c) Aktivasi Spicy per sumber | `profile.updated` dengan `metadata.spicyModeSource` (hanya dicatat saat Spicy **diaktifkan**, bukan dinonaktifkan) | 12 perubahan status Spicy, semuanya tanpa sumber (fitur belum ada) |
 
 ### Query (read-only; jalankan di dalam `SET TRANSACTION READ ONLY`)
 
@@ -110,10 +110,10 @@ WITH f AS (
   WHERE j.mode = 'i2i')
 SELECT spicy, count(*) jobs, count(*) FILTER (WHERE status = 'succeeded') ok FROM f WHERE rn <= 3 GROUP BY spicy;
 
--- (c) aktivasi Spicy per sumber
-SELECT COALESCE(metadata->>'spicyModeSource', '(none)') src, count(*) n
+-- (c) aktivasi Spicy per sumber (source hanya ada pada aktivasi)
+SELECT metadata->>'spicyModeSource' src, count(*) n
 FROM "UserActivityLog"
-WHERE action = 'profile.updated' AND metadata->'updatedFields' ? 'spicyModeEnabled'
+WHERE action = 'profile.updated' AND metadata ? 'spicyModeSource'
 GROUP BY 1;
 ```
 

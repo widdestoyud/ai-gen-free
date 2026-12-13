@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { effectiveSpicyFilter, isJobModelSpicy, resolveSpicyActivationStep, shouldOfferSpicyCta } from "./spicy-activation.js";
+import {
+  effectiveSpicyFilter,
+  isJobModelSpicy,
+  profileResponseOrThrow,
+  resolveSpicyActivationStep,
+  shouldOfferSpicyCta,
+} from "./spicy-activation.js";
 
 test("resolveSpicyActivationStep: user tanpa tanggal lahir diarahkan ke profil", () => {
   assert.equal(
@@ -71,4 +77,14 @@ test("effectiveSpicyFilter: filter spicy tersimpan dipaksa normal bila Spicy Mod
   assert.equal(effectiveSpicyFilter("normal", false), "normal");
   assert.equal(effectiveSpicyFilter("spicy", true), "spicy");
   assert.equal(effectiveSpicyFilter("normal", true), "normal");
+});
+
+test("profileResponseOrThrow: respons gagal dilempar agar cache profil bersama tidak tertimpa {}", () => {
+  assert.throws(() => profileResponseOrThrow({ ok: false, status: 401, message: "Sesi berakhir" }), /Sesi berakhir/);
+  assert.throws(() => profileResponseOrThrow({ ok: true, status: 200, data: {} }));
+});
+
+test("profileResponseOrThrow: respons sukses dikembalikan utuh", () => {
+  const data = { ok: true, user: { dateOfBirth: "1990-01-01" } };
+  assert.equal(profileResponseOrThrow({ ok: true, status: 200, data }), data);
 });

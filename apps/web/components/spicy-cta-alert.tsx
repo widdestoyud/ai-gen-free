@@ -1,6 +1,7 @@
 "use client";
 
 import { Alert, Button, Stack, Text } from "@mantine/core";
+import { SpicyActivationNotice } from "@/components/spicy-activation-notice";
 import { SpicyConsentModal } from "@/components/spicy-consent-modal";
 import { useSpicyActivation } from "@/hooks/use-spicy-activation";
 import { useI18n } from "@/lib/i18n";
@@ -28,11 +29,7 @@ export function SpicyCtaAlert({ onActivated }: { onActivated: () => void }) {
           <Text size="xs" c="dimmed">
             {t("spicy_cta.notice")}
           </Text>
-          {spicy.error && !spicy.consentOpened ? (
-            <Text size="xs" c="red">
-              {spicy.error}
-            </Text>
-          ) : null}
+          {!spicy.consentOpened ? <SpicyActivationNotice error={spicy.error} needsDob={spicy.needsDob} /> : null}
           <div>
             <Button size="xs" color="grape" onClick={() => void handleClick()} loading={spicy.saving}>
               {t("spicy_cta.button")}

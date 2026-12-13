@@ -1303,7 +1303,7 @@ export async function updateUserProfile(
     userId,
     action: "profile.updated",
     req: (data as any)?.req,
-    metadata: profileActivityMetadata(Object.keys(updateData), data.spicyModeSource),
+    metadata: profileActivityMetadata(Object.keys(updateData), data.spicyModeSource, updateData.spicyModeEnabled),
   });
 
   return {

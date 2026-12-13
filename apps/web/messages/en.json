@@ -313,7 +313,9 @@
       "hint": "Your prompt or image likely contains adult content that Standard mode does not support. For looser prompts, use Spicy mode (18+).",
       "button": "Use Spicy Mode",
       "notice": "Adult content (18+) only. Content involving minors is prohibited in every mode.",
-      "switched": "Spicy mode is on. Your prompt and image are kept — click Generate to try again."
+      "switched": "Spicy mode is on. Your prompt and image are kept — click Generate to try again.",
+      "dob_required": "Add your date of birth in Profile to enable Spicy mode (18+). Your prompt and images here are kept — come back to this tab when done.",
+      "open_profile": "Open Profile"
     },
     "spicy_locked_tooltip": "For looser prompts (18+). Click to enable."
   },

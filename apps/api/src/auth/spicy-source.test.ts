@@ -16,15 +16,20 @@ test("parseSpicySource mengabaikan nilai tidak valid", () => {
   assert.equal(parseSpicySource(undefined), undefined);
 });
 
-test("profileActivityMetadata mencatat sumber hanya saat spicyModeEnabled berubah", () => {
-  assert.deepEqual(profileActivityMetadata(["spicyModeEnabled", "spicyModeAcceptedAt"], "error_cta"), {
+test("profileActivityMetadata mencatat sumber hanya saat Spicy diaktifkan", () => {
+  assert.deepEqual(profileActivityMetadata(["spicyModeEnabled", "spicyModeAcceptedAt"], "error_cta", true), {
     updatedFields: ["spicyModeEnabled", "spicyModeAcceptedAt"],
     spicyModeSource: "error_cta",
   });
-  assert.deepEqual(profileActivityMetadata(["displayName"], "error_cta"), { updatedFields: ["displayName"] });
+  assert.deepEqual(profileActivityMetadata(["displayName"], "error_cta", true), { updatedFields: ["displayName"] });
+});
+
+test("profileActivityMetadata tidak menghitung penonaktifan sebagai aktivasi", () => {
+  assert.deepEqual(profileActivityMetadata(["spicyModeEnabled"], "profile", false), { updatedFields: ["spicyModeEnabled"] });
+  assert.deepEqual(profileActivityMetadata(["spicyModeEnabled"], "profile", undefined), { updatedFields: ["spicyModeEnabled"] });
 });
 
 test("profileActivityMetadata mengabaikan sumber tidak valid atau kosong", () => {
-  assert.deepEqual(profileActivityMetadata(["spicyModeEnabled"], "<script>"), { updatedFields: ["spicyModeEnabled"] });
-  assert.deepEqual(profileActivityMetadata(["spicyModeEnabled"], undefined), { updatedFields: ["spicyModeEnabled"] });
+  assert.deepEqual(profileActivityMetadata(["spicyModeEnabled"], "<script>", true), { updatedFields: ["spicyModeEnabled"] });
+  assert.deepEqual(profileActivityMetadata(["spicyModeEnabled"], undefined, true), { updatedFields: ["spicyModeEnabled"] });
 });

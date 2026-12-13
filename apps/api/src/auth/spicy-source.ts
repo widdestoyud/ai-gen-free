@@ -9,11 +9,13 @@ export function parseSpicySource(value: unknown): SpicySource | undefined {
     : undefined;
 }
 
-/** Metadata `profile.updated`; `spicyModeSource` hanya bila `spicyModeEnabled` ikut berubah dan sumbernya valid. */
+/** Metadata `profile.updated`; `spicyModeSource` hanya saat Spicy diaktifkan (bukan dinonaktifkan) dan sumbernya valid. */
 export function profileActivityMetadata(
   updatedFields: string[],
   spicySource: unknown,
+  spicyModeEnabled: unknown,
 ): { updatedFields: string[]; spicyModeSource?: SpicySource } {
-  const source = updatedFields.includes("spicyModeEnabled") ? parseSpicySource(spicySource) : undefined;
+  const activating = spicyModeEnabled === true && updatedFields.includes("spicyModeEnabled");
+  const source = activating ? parseSpicySource(spicySource) : undefined;
   return source ? { updatedFields, spicyModeSource: source } : { updatedFields };
 }

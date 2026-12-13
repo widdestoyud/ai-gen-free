@@ -313,7 +313,9 @@
       "hint": "Prompt atau gambar Anda kemungkinan memuat konten dewasa yang tidak didukung mode Standar. Untuk prompt yang lebih longgar, gunakan mode Spicy (18+).",
       "button": "Gunakan Mode Spicy",
       "notice": "Khusus konten dewasa 18+. Konten yang melibatkan anak di bawah umur dilarang di semua mode.",
-      "switched": "Mode Spicy aktif. Prompt dan gambar Anda tetap tersimpan — klik Generate untuk mencoba lagi."
+      "switched": "Mode Spicy aktif. Prompt dan gambar Anda tetap tersimpan — klik Generate untuk mencoba lagi.",
+      "dob_required": "Lengkapi tanggal lahir di Profil untuk mengaktifkan Mode Spicy (18+). Prompt dan gambar Anda di sini tetap tersimpan — kembali ke tab ini setelah selesai.",
+      "open_profile": "Buka Profil"
     },
     "spicy_locked_tooltip": "Untuk prompt lebih longgar (18+). Klik untuk mengaktifkan."
   },

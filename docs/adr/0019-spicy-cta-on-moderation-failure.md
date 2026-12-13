@@ -17,11 +17,11 @@ Pelanggan dengan saldo poin besar berulang kali gagal di i2i mode Standar karena
 4. **Satu flow aktivasi** untuk semua pintu masuk (Profil, CTA error, pill terkunci), lewat satu hook `useSpicyActivation`:
    - Sudah aktif → langsung pindah ke Spicy.
    - Sudah pernah consent (`spicyModeAcceptedAt`) → aktifkan langsung.
-   - Belum isi tanggal lahir → diarahkan ke Profil (`/app/profile`).
+   - Belum isi tanggal lahir → di studio: pesan + tautan Profil (`/app/profile`) di tab baru agar prompt & gambar tidak hilang; di Profil: pesan eksisting.
    - Selain itu → modal consent eksisting (`SpicyConsentModal`).
    Validasi DOB & 18+ tetap di API (A032/A033); UI tidak dipercaya.
 5. Setelah aktif dari studio, filter pindah ke Spicy; prompt & gambar tetap terisi; **tanpa auto-retry**.
-6. `PATCH /customer/profile` menerima field opsional `spicyModeSource` ∈ `error_cta | studio_pill | profile` (JSON body). Nilai valid dicatat di `UserActivityLog.metadata.spicyModeSource` hanya ketika `spicyModeEnabled` berubah; nilai tak valid diabaikan tanpa error.
+6. `PATCH /customer/profile` menerima field opsional `spicyModeSource` ∈ `error_cta | studio_pill | profile` (JSON body). Nilai valid dicatat di `UserActivityLog.metadata.spicyModeSource` hanya ketika Spicy **diaktifkan**; nilai tak valid diabaikan tanpa error.
 7. **Tanpa** perubahan skema DB, **tanpa** kode error / sub-kode baru, **tanpa** perubahan worker. Kategori violation tetap hanya di `logs/siray`.
 8. Copy CTA wajib menyatakan: khusus konten dewasa 18+; konten yang melibatkan anak di bawah umur dilarang di semua mode. Copy tidak menyebut nama model/provider upstream.
 

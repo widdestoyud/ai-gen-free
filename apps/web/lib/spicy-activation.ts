@@ -41,3 +41,12 @@ export function isJobModelSpicy(
 export function effectiveSpicyFilter(filter: "normal" | "spicy", spicyModeEnabled: boolean): "normal" | "spicy" {
   return spicyModeEnabled ? filter : "normal";
 }
+
+type ProfileFetchResult<T> = { ok: true; status: number; data: T } | { ok: false; status: number; message?: string };
+
+/** Respons profil tanpa `user` dilempar — fetchQuery yang gagal tidak menimpa cache `customerProfile` bersama. */
+export function profileResponseOrThrow<T extends { user?: unknown }>(res: ProfileFetchResult<T>): T {
+  if (!res.ok) throw new Error(res.message || "Gagal memuat profil.");
+  if (!res.data?.user) throw new Error("Gagal memuat profil.");
+  return res.data;
+}
