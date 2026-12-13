@@ -26,6 +26,7 @@ import {
   type EmailPort,
 } from "@ai-gen-free/core";
 import { prisma } from "@ai-gen-free/db";
+import { profileActivityMetadata } from "./spicy-source.js";
 import type IORedis from "ioredis";
 import { OAuth2Client } from "google-auth-library";
 import { enforceRateLimit } from "./rate-limit.js";
@@ -1114,6 +1115,7 @@ export async function updateUserProfile(
     acceptUploadPolicy?: unknown;
     dateOfBirth?: unknown;
     spicyModeEnabled?: unknown;
+    spicyModeSource?: unknown;
   },
 ) {
   const updateData: {
@@ -1301,9 +1303,7 @@ export async function updateUserProfile(
     userId,
     action: "profile.updated",
     req: (data as any)?.req,
-    metadata: {
-      updatedFields: Object.keys(updateData),
-    },
+    metadata: profileActivityMetadata(Object.keys(updateData), data.spicyModeSource),
   });
 
   return {

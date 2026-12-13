@@ -395,6 +395,7 @@ export async function registerAuthRoutes(
         acceptUploadPolicy?: unknown;
         dateOfBirth?: unknown;
         spicyModeEnabled?: unknown;
+        spicyModeSource?: unknown;
       };
 
       const result = await updateUserProfile(session.user.id, {

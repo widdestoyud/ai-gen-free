@@ -400,6 +400,7 @@
               "mode": "raw",
               "raw": "{\n  \"displayName\": \"Budi Santoso\",\n  \"phoneNumber\": \"081234567890\",\n  \"address\": \"Jl. Sudirman No. 123, Jakarta\"\n}"
             },
+            "description": "Ubah profil. Aktivasi Spicy Mode: {\"spicyModeEnabled\": true, \"spicyModeSource\": \"error_cta\" | \"studio_pill\" | \"profile\"}. spicyModeSource opsional, hanya dicatat di activity log; nilai tak dikenal diabaikan (ADR 0019).",
             "url": {
               "raw": "{{baseUrl}}/customer/profile",
               "host": [
