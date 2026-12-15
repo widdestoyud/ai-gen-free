@@ -6,6 +6,7 @@ import { AppLink } from "@/components/app-link";
 import { CooldownText } from "@/components/cooldown-text";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorAlert } from "@/components/error-alert";
+import { SpicyCtaAlert } from "@/components/spicy-cta-alert";
 import { SpicyConsentModal } from "@/components/spicy-consent-modal";
 import { UploadPolicyModal } from "@/components/upload-policy-modal";
 import { WaitAlert } from "@/components/wait-alert";
@@ -14,7 +15,9 @@ import { useSpicyConsent } from "@/hooks/use-spicy-consent";
 import { useTemplateGallery } from "@/hooks/use-template-gallery";
 import { isJobActive, type JobView } from "@/lib/job-status";
 import { useI18n } from "@/lib/i18n";
+import { shouldOfferSpicyCta } from "@/lib/spicy-activation";
 import { needsOverwriteConfirm, type CustomerTemplate } from "@/lib/template-apply";
+import { SpicyFilterPill } from "./spicy-filter-pill";
 import type { Model, DefaultGenerationModelsConfig } from "../types";
 import { GenerateAspectMenu } from "./generate-aspect-menu";
 import { GenerateLibraryModal } from "./generate-library-modal";
@@ -307,8 +310,18 @@ export function GenerateStudio(props?: {
                   ) : (
                     <div className={classes.stageAlert}>
                       <ErrorAlert message={ctrl.error} />
+                      {shouldOfferSpicyCta({ errorCode: ctrl.errorCode, modelIsSpicy: ctrl.failedModelIsSpicy }) &&
+                      ctrl.spicyFilter !== "spicy" ? (
+                        <div className={classes.spicyCta}>
+                          <SpicyCtaAlert onActivated={() => ctrl.switchToSpicy({ fromError: true })} />
+                        </div>
+                      ) : null}
                     </div>
                   )
+                ) : ctrl.spicySwitchNotice ? (
+                  <Alert color="grape" variant="light" radius="md" className={classes.stageAlert}>
+                    <Text size="sm">{t("spicy_cta.switched")}</Text>
+                  </Alert>
                 ) : null}
                 {ctrl.cooldownUntil && ctrl.cooldownLeft > 0 ? (
                   <Alert color="yellow" variant="light" radius="md" className={classes.stageAlert}>
@@ -375,27 +388,12 @@ export function GenerateStudio(props?: {
           {/* Mobile Configs Row (Hanya muncul di mobile/tab ketika aktif mengetik / memilih gambar) */}
           {isComposerActive ? (
             <div className={classes.mobileConfigsRow}>
-              {effectiveSpicyEnabled ? (
-                <div className={classes.pillSegment}>
-                  <button
-                    type="button"
-                    className={`${classes.pillBtn} ${ctrl.spicyFilter === "normal" ? classes.pillBtnActive : ""}`}
-                    onClick={() => ctrl.setSpicyFilter("normal")}
-                    aria-label={t("aria.filter_standard")}
-                  >
-                    <span>{t("mode_standard")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`${classes.pillBtn} ${ctrl.spicyFilter === "spicy" ? classes.pillBtnSpicyActive : ""}`}
-                    onClick={() => ctrl.setSpicyFilter("spicy")}
-                    aria-label={t("aria.filter_spicy")}
-                  >
-                    <span>{t("mode_spicy")}</span>
-                  </button>
-                </div>
-              ) : null}
-
+              <SpicyFilterPill
+                spicyModeEnabled={effectiveSpicyEnabled}
+                filter={ctrl.spicyFilter}
+                onChange={ctrl.setSpicyFilter}
+                onActivated={() => ctrl.switchToSpicy()}
+              />
               {ctrl.mediaType === "video" ? (
                 <>
                   <GenerateResolutionMenu
@@ -634,28 +632,13 @@ export function GenerateStudio(props?: {
                     </button>
                   </div>
 
-                  {effectiveSpicyEnabled ? (
-                    <div className={classes.pillSegment}>
-                      <button
-                        type="button"
-                        className={`${classes.pillBtn} ${ctrl.spicyFilter === "normal" ? classes.pillBtnActive : ""}`}
-                        onClick={() => ctrl.setSpicyFilter("normal")}
-                        aria-label={t("aria.filter_standard")}
-                      >
-                        <span>{t("mode_standard")}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className={`${classes.pillBtn} ${ctrl.spicyFilter === "spicy" ? classes.pillBtnSpicyActive : ""}`}
-                        onClick={() => ctrl.setSpicyFilter("spicy")}
-                        aria-label={t("aria.filter_spicy")}
-                      >
-                        <span>{t("mode_spicy")}</span>
-                      </button>
-                    </div>
-                  ) : null}
+                  <SpicyFilterPill
+                    spicyModeEnabled={effectiveSpicyEnabled}
+                    filter={ctrl.spicyFilter}
+                    onChange={ctrl.setSpicyFilter}
+                    onActivated={() => ctrl.switchToSpicy()}
+                  />
                 </Group>
-
                 <Group gap="xs" align="center">
                   {ctrl.mediaType === "video" ? (
                     <>
@@ -783,6 +766,7 @@ export function GenerateStudio(props?: {
         spicyModeEnabled={effectiveSpicyEnabled}
         spicyFilter={ctrl.spicyFilter}
         onSpicyFilterChange={ctrl.setSpicyFilter}
+        onSpicyActivated={() => ctrl.switchToSpicy()}
         aspectRatio={ctrl.aspectRatio}
         onAspectRatioChange={ctrl.setAspectRatio}
         videoResolution={ctrl.videoResolution}

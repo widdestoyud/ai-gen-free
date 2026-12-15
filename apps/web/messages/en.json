@@ -52,6 +52,7 @@
     "billing": "Billing & Balance",
     "order": "Order",
     "profile": "Profile",
+    "support": "Help & Support",
     "admin": "Admin Dashboard",
     "logout": "Log Out",
     "sparks": "Sparks",
@@ -329,7 +330,16 @@
       "zoom_in": "Zoom In (+)",
       "zoom_out": "Zoom Out (-)",
       "zoom_reset": "Reset Size"
-    }
+    },
+    "spicy_cta": {
+      "hint": "Your prompt or image likely contains adult content that Standard mode does not support. For looser prompts, use Spicy mode (18+).",
+      "button": "Use Spicy Mode",
+      "notice": "Adult content (18+) only. Content involving minors is prohibited in every mode.",
+      "switched": "Spicy mode is on. Your prompt and image are kept — click Generate to try again.",
+      "dob_required": "Add your date of birth in Profile to enable Spicy mode (18+). Your prompt and images here are kept — come back to this tab when done.",
+      "open_profile": "Open Profile"
+    },
+    "spicy_locked_tooltip": "For looser prompts (18+). Click to enable."
   },
   "packages": {
     "starter": {
@@ -746,7 +756,20 @@
       "tag_video": "Video",
       "view_details": "View Details",
       "use_prompt": "Use Prompt",
-      "more_options": "More options"
+      "more_options": "More options",
+      "load_more": "Load More",
+      "inspector": {
+        "badge_image": "AI Image Creation",
+        "badge_video": "AI Video Creation",
+        "prompt_label": "Prompt Description",
+        "btn_copy_prompt": "Copy Prompt",
+        "btn_copied": "Copied!",
+        "meta_model": "Canonical Model",
+        "meta_ratio": "Aspect Ratio",
+        "meta_sparks": "Estimated Cost",
+        "sparks_value": "{cost} Sparks",
+        "btn_try_studio": "Try This Prompt in Studio"
+      }
     },
     "privacy": {
       "tag": "CREATIVE FREEDOM · PRIVACY FIRST",
@@ -772,6 +795,9 @@
       "terms": "Terms of Service",
       "privacy": "Privacy Policy",
       "support": "Support",
+      "contact_eyebrow": "Contact Us",
+      "contact_title": "Ready to bring your visuals to life?",
+      "status_ok": "All Systems Operational",
       "copyright": "© {year} satulabs.id"
     }
   },
@@ -1086,5 +1112,36 @@
       "btn_confirm": "Agree & Continue",
       "btn_close": "Close"
     }
+  },
+  "support": {
+    "title": "Customer Help & Support",
+    "subtitle": "Report payment issues, Sparks balance inquiries, AI render problems, or account questions. Our team will reply directly to your account email.",
+    "account_notice_label": "Replies will be sent to your account email:",
+    "account_notice_hint": "You do not need to type your email address. Your account identity is attached automatically and securely.",
+    "category_label": "Topic Category",
+    "category_placeholder": "Select a support topic category",
+    "categories": {
+      "invoice": "Payment & Invoice",
+      "billing": "Billing & Sparks Balance",
+      "generate": "AI Render & Balance Deduction",
+      "account": "Account & Security",
+      "other": "Other Inquiries & Feedback"
+    },
+    "placeholders": {
+      "invoice": "Describe your payment issue in detail and include your Invoice Number manually (e.g., Invoice INV-594DDBBF has been paid but Sparks have not been credited)...",
+      "billing": "Describe the issue regarding your Sparks balance or ledger history in detail...",
+      "generate": "Describe your generation issue and include the Job ID manually if applicable (e.g., Job ID cmt... failed or deducted Sparks unexpectedly)...",
+      "account": "Describe the issue regarding your account access, profile settings, OTP, or account security...",
+      "other": "Write any questions, feedback, or other issues you experienced on the SatuLabs platform..."
+    },
+    "message_label": "Message / Issue Details",
+    "message_hint": "Minimum 10 characters, maximum 2,000 characters.",
+    "char_count": "{count} / 2,000 characters",
+    "submit_btn": "Send Support Request",
+    "submitting_btn": "Sending...",
+    "success_title": "Support Request Sent",
+    "success_body": "Your message has been received by the SatuLabs support team. We will review your report and reply directly to your account email address.",
+    "reference_id": "Transaction Reference ID",
+    "validation_error": "Please select a valid category and write a message between 10 and 2,000 characters."
   }
 }

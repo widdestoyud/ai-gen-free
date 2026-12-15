@@ -30,10 +30,10 @@ import { SnapPaymentModal } from "@/components/snap-payment-modal";
 import { ErrorAlert } from "@/components/error-alert";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import {
-  ArrowLeftIcon,
+  AppIcon,
   BankTransferLogo,
   OnlinePaymentLogo,
-} from "./checkout-icons";
+} from "@/components/app-icon";
 import classes from "./checkout.module.css";
 
 export type CheckoutMethodId = "online" | "manual";
@@ -57,14 +57,20 @@ export function CheckoutView() {
     searchParams.get("package") ||
     "starter";
 
+  const fromParam = searchParams.get("from");
+
   const checkoutUrl = useMemo(() => {
-    return `/checkout?packageId=${encodeURIComponent(queryPackageId)}`;
-  }, [queryPackageId]);
+    const qs = new URLSearchParams();
+    qs.set("packageId", queryPackageId);
+    if (fromParam) qs.set("from", fromParam);
+    return `/checkout?${qs.toString()}`;
+  }, [queryPackageId, fromParam]);
 
   const [selectedMethod, setSelectedMethod] = useState<CheckoutMethodId>("online");
   const [email, setEmail] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>("");
+  const [lastInvoice, setLastInvoice] = useState<{ id: string; uniqueCode: string; packageId: string; method: string } | null>(null);
   const [snapInvoice, setSnapInvoice] = useState<{ id: string; code: string } | null>(null);
 
   // Manual payment QRIS & upload proof modal state
@@ -146,7 +152,7 @@ export function CheckoutView() {
     refetchOnMount: "always",
   });
 
-  const onlineEnabled = paymentConfig ? Boolean(paymentConfig.onlineEnabled) : false;
+  const onlineEnabled = paymentConfig ? Boolean(paymentConfig.onlineEnabled) : true;
   const manualEnabled = paymentConfig ? Boolean(paymentConfig.manualEnabled) : true;
   const activeGateway = paymentConfig?.activeOnlineGateway || "online";
 
@@ -154,46 +160,36 @@ export function CheckoutView() {
   const paymentOptions: PaymentOption[] = useMemo(() => {
     const options: PaymentOption[] = [];
 
+    // 1. Pembayaran Online (Primary / Default)
     if (onlineEnabled) {
-      let onlineLabel = "Pembayaran Online";
-      if (activeGateway === "dana") {
-        onlineLabel = "DANA";
-      } else if (activeGateway === "doku") {
-        onlineLabel = "Pembayaran Online (DOKU)";
-      } else if (activeGateway === "midtrans") {
-        onlineLabel = "Pembayaran Online (Midtrans)";
-      } else if (activeGateway === "xendit") {
-        onlineLabel = "Pembayaran Online (Xendit)";
-      }
-
       options.push({
         id: "online",
-        label: onlineLabel,
-        renderLogo: (active) => (
-          <OnlinePaymentLogo active={active} gateway={activeGateway} />
-        ),
+        label: "Online",
+        renderLogo: (active) => <OnlinePaymentLogo active={active} />,
       });
     }
 
+    // 2. Pembayaran Manual
     if (manualEnabled) {
       options.push({
         id: "manual",
-        label: "Transfer Manual",
-        renderLogo: (active) => <BankTransferLogo active={active} />,
+        label: "Manual",
+        renderLogo: (active) => <BankTransferLogo active={active} label="Manual" />,
       });
     }
 
     return options;
-  }, [onlineEnabled, manualEnabled, activeGateway]);
+  }, [onlineEnabled, manualEnabled]);
 
   // Sync default selected method if current selection is disabled
   useEffect(() => {
+    if (!paymentConfig) return;
     if (!onlineEnabled && manualEnabled && selectedMethod === "online") {
       setSelectedMethod("manual");
     } else if (onlineEnabled && !manualEnabled && selectedMethod === "manual") {
       setSelectedMethod("online");
     }
-  }, [onlineEnabled, manualEnabled, selectedMethod]);
+  }, [paymentConfig, onlineEnabled, manualEnabled, selectedMethod]);
 
   useEffect(() => {
     if (profileData?.user?.email) {
@@ -212,44 +208,64 @@ export function CheckoutView() {
       setBusy(true);
 
       try {
-        // 1. Create Invoice
+        // 1. Create Invoice or reuse existing unpaid invoice from this attempt
         const targetPackageId = currentPackage?.id || queryPackageId;
-        const invoiceRes = await requestJson<{ id: string; uniqueCode: string }>("/api/invoices", {
-          method: "POST",
-          body: JSON.stringify({ packageId: targetPackageId, paymentMethod: selectedMethod }),
-        });
+        let invoiceId = "";
+        let uniqueCode = "";
 
-        if (!invoiceRes.ok) {
-          setBusy(false);
-          if (
-            invoiceRes.status === 401 ||
-            invoiceRes.code === "UNAUTHENTICATED" ||
-            invoiceRes.code === "UNAUTHORIZED" ||
-            invoiceRes.message?.toLowerCase().includes("masuk") ||
-            invoiceRes.message?.toLowerCase().includes("sesi")
-          ) {
-            setError("");
-            clearPaymentError();
-            pendingPayRef.current = true;
-            login.openLogin();
+        if (
+          lastInvoice &&
+          lastInvoice.packageId === targetPackageId &&
+          lastInvoice.method === selectedMethod
+        ) {
+          invoiceId = lastInvoice.id;
+          uniqueCode = lastInvoice.uniqueCode;
+        } else {
+          const invoiceRes = await requestJson<{ id: string; uniqueCode: string }>("/api/invoices", {
+            method: "POST",
+            body: JSON.stringify({ packageId: targetPackageId, paymentMethod: selectedMethod }),
+          });
+
+          if (!invoiceRes.ok) {
+            setBusy(false);
+            if (
+              invoiceRes.status === 401 ||
+              invoiceRes.code === "UNAUTHENTICATED" ||
+              invoiceRes.code === "UNAUTHORIZED" ||
+              invoiceRes.message?.toLowerCase().includes("masuk") ||
+              invoiceRes.message?.toLowerCase().includes("sesi")
+            ) {
+              setError("");
+              clearPaymentError();
+              pendingPayRef.current = true;
+              login.openLogin();
+              return;
+            }
+            setError(invoiceRes.message || "Gagal membuat tagihan pesanan.");
             return;
           }
-          setError(invoiceRes.message || "Gagal membuat tagihan pesanan.");
-          return;
-        }
 
-        if (!invoiceRes.data?.id) {
-          setBusy(false);
-          setError("Gagal membuat tagihan pesanan.");
-          return;
-        }
+          if (!invoiceRes.data?.id) {
+            setBusy(false);
+            setError("Gagal membuat tagihan pesanan.");
+            return;
+          }
 
-        const invoiceId = invoiceRes.data.id;
-        const uniqueCode = invoiceRes.data.uniqueCode;
+          invoiceId = invoiceRes.data.id;
+          uniqueCode = invoiceRes.data.uniqueCode;
+          setLastInvoice({
+            id: invoiceId,
+            uniqueCode,
+            packageId: String(targetPackageId),
+            method: selectedMethod,
+          });
+        }
 
         // Invalidate invoice & wallet queries
         void queryClient.invalidateQueries({ queryKey: queryKeys.orderInvoices() });
+        void queryClient.refetchQueries({ queryKey: queryKeys.orderInvoices() });
         void queryClient.invalidateQueries({ queryKey: queryKeys.billingLedger() });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.wallet() });
 
         // 2. Handle Manual Transfer Payment (Buka Modal QRIS)
         if (selectedMethod === "manual") {
@@ -325,6 +341,7 @@ export function CheckoutView() {
       activeGateway,
       paymentError,
       clearPaymentError,
+      lastInvoice,
     ],
   );
 
@@ -378,9 +395,12 @@ export function CheckoutView() {
     }
   }, [login, forgotPassword]);
 
+  const isFromOrder = isAuthenticated || fromParam === "order";
+
   const handleClose = () => {
-    if (isAuthenticated) {
+    if (isFromOrder) {
       router.push("/app/order");
+      router.refresh();
     } else {
       router.push("/");
     }
@@ -419,13 +439,14 @@ export function CheckoutView() {
     setManualInvoice(null);
     setSelectedFile(null);
     router.push("/app/order");
+    router.refresh();
   };
 
   const selectedMethodObj =
     paymentOptions.find((o) => o.id === selectedMethod) ||
     paymentOptions[0] || {
       id: "online",
-      label: "Pembayaran Online",
+      label: "Online",
       renderLogo: () => null,
     };
 
@@ -438,11 +459,11 @@ export function CheckoutView() {
             variant="subtle"
             color="gray"
             size="sm"
-            leftSection={<ArrowLeftIcon size={16} />}
+            leftSection={<AppIcon name="arrow-left" size={16} />}
             onClick={handleClose}
             className={classes.backButton}
           >
-            {isAuthenticated ? t("back_to_order") : t("back_to_home")}
+            {isFromOrder ? t("back_to_order") : t("back_to_home")}
           </Button>
           <LanguageSwitcher />
         </div>
@@ -487,8 +508,36 @@ export function CheckoutView() {
               <span>{t("order_details_panel")}</span>
             </div>
 
-            {error ? <ErrorAlert message={error} /> : null}
-            {paymentError ? <ErrorAlert message={paymentError} /> : null}
+            {error || paymentError ? (
+              <Stack gap="xs" mb="xs">
+                {error ? <ErrorAlert message={error} /> : null}
+                {paymentError && paymentError !== error ? <ErrorAlert message={paymentError} /> : null}
+                {lastInvoice ? (
+                  <Group gap="xs" justify="space-between">
+                    <Button
+                      size="xs"
+                      variant="light"
+                      color="blue"
+                      loading={busy}
+                      onClick={() => void proceedPayment()}
+                    >
+                      Coba Bayar Lagi ({lastInvoice.uniqueCode})
+                    </Button>
+                    <Button
+                      size="xs"
+                      variant="subtle"
+                      color="gray"
+                      onClick={() => {
+                        router.push("/app/order");
+                        router.refresh();
+                      }}
+                    >
+                      Lihat di Riwayat Pesanan
+                    </Button>
+                  </Group>
+                ) : null}
+              </Stack>
+            ) : null}
 
             {/* Order Details List */}
             <div className={classes.orderDetailsList}>
@@ -525,7 +574,9 @@ export function CheckoutView() {
             <div className={classes.totalRow}>
               <span className={classes.totalLabel}>{t("total_payment_label")}</span>
               <div className={classes.totalAmountBox}>
-                <span className={classes.totalMethod}>{selectedMethodObj.label.split(" ")[0]}</span>
+                <span className={classes.totalMethod}>
+                  {selectedMethodObj.id === "manual" ? "MANUAL" : "ONLINE"}
+                </span>
                 <span className={classes.totalPrice}>
                   {currentPackage ? formatIdr(currentPackage.amountIdr) : "—"}
                 </span>
@@ -555,20 +606,35 @@ export function CheckoutView() {
       {snapInvoice && (
         <SnapPaymentModal
           opened={Boolean(snapInvoice)}
-          onClose={() => setSnapInvoice(null)}
+          onClose={() => {
+            setSnapInvoice(null);
+            void queryClient.invalidateQueries({ queryKey: queryKeys.orderInvoices() });
+          }}
           invoiceId={snapInvoice.id}
           invoiceCode={snapInvoice.code}
           onSuccess={() => {
+            const invId = snapInvoice?.id;
             setSnapInvoice(null);
-            router.push("/app/order/success");
+            void queryClient.invalidateQueries({ queryKey: queryKeys.orderInvoices() });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.wallet() });
+            if (invId) {
+              router.push(`/app/order/success?invoice=${encodeURIComponent(invId)}`);
+            } else {
+              router.push("/app/order/success");
+            }
+            router.refresh();
           }}
           onPending={() => {
             setSnapInvoice(null);
+            void queryClient.invalidateQueries({ queryKey: queryKeys.orderInvoices() });
             router.push("/app/order");
+            router.refresh();
           }}
           onError={() => {
             setSnapInvoice(null);
+            void queryClient.invalidateQueries({ queryKey: queryKeys.orderInvoices() });
             router.push("/app/order/failed");
+            router.refresh();
           }}
         />
       )}

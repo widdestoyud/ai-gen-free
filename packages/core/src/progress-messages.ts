@@ -136,3 +136,15 @@ export function getProgressMessage(progressPct: number, index = 0): string {
   const safeIdx = Math.abs(index) % list.length;
   return list[safeIdx];
 }
+
+export function formatElapsedTime(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+}
+
+export function getEngineStageText(sec: number): string {
+  if (sec < 30) return "Menghubungkan ke Cluster Grafis...";
+  if (sec < 90) return "Proses Sintesis & Rendering Visual Aktif...";
+  return "Menyempurnakan Resolusi & Sinkronisasi Berkas...";
+}

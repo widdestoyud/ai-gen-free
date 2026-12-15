@@ -106,6 +106,15 @@ export function useLogin(
 
     if (typeof window !== "undefined") {
       const currentPathWithSearch = window.location.pathname + window.location.search;
+      const isNavigatingToApp =
+        Boolean(defaultRedirect && defaultRedirect.startsWith("/app")) &&
+        !window.location.pathname.startsWith("/app");
+
+      if (isNavigatingToApp) {
+        window.location.href = defaultRedirect;
+        return;
+      }
+
       if (
         defaultRedirect &&
         defaultRedirect !== currentPathWithSearch &&
@@ -113,8 +122,8 @@ export function useLogin(
       ) {
         router.push(defaultRedirect);
       }
+      router.refresh();
     }
-    router.refresh();
   }
 
   async function resendOtp() {
@@ -170,6 +179,15 @@ export function useLogin(
 
     if (typeof window !== "undefined") {
       const currentPathWithSearch = window.location.pathname + window.location.search;
+      const isNavigatingToApp =
+        Boolean(defaultRedirect && defaultRedirect.startsWith("/app")) &&
+        !window.location.pathname.startsWith("/app");
+
+      if (isNavigatingToApp) {
+        window.location.href = defaultRedirect;
+        return;
+      }
+
       if (
         defaultRedirect &&
         defaultRedirect !== currentPathWithSearch &&
@@ -177,8 +195,8 @@ export function useLogin(
       ) {
         router.push(defaultRedirect);
       }
+      router.refresh();
     }
-    router.refresh();
   }
 
   function closeOtpModal() {

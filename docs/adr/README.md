@@ -23,3 +23,4 @@ Baca urut. Mencabut keputusan = ADR baru, jangan edit diam-diam.
 | [0017](./0017-web-views-structure-and-api-mapping.md) | Struktur views halaman & mapping tabel endpoint API FE-BE |
 | [0018](./0018-server-side-pagination-sorting-filtering.md) | Server-side query, paginasi, pengurutan, dan penyaringan seluruh API |
 | [0019](./0019-template-gallery.md) | Galeri template permanen tanpa TTL, prefix `templates/`, ref `template-image:<id>`, gating spicy |
+| [0020](./0020-spicy-cta-on-moderation-failure.md) | CTA mode Spicy saat W002 di model Standar; satu flow aktivasi; `spicyModeSource` di activity log (diusulkan) |

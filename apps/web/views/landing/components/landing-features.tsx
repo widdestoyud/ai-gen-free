@@ -12,6 +12,7 @@ export function LandingFeatures() {
       title: t("features.card_1_title"),
       category: t("features.card_1_tag"),
       description: t("features.card_1_desc"),
+      span: 2,
       icon: (
         <svg
           width="24"
@@ -33,6 +34,7 @@ export function LandingFeatures() {
       title: t("features.card_2_title"),
       category: t("features.card_2_tag"),
       description: t("features.card_2_desc"),
+      span: 1,
       icon: (
         <svg
           width="24"
@@ -53,6 +55,7 @@ export function LandingFeatures() {
       title: t("features.card_3_title"),
       category: t("features.card_3_tag"),
       description: t("features.card_3_desc"),
+      span: 1,
       icon: (
         <svg
           width="24"
@@ -72,6 +75,7 @@ export function LandingFeatures() {
       title: t("features.card_4_title"),
       category: t("features.card_4_tag"),
       description: t("features.card_4_desc"),
+      span: 2,
       icon: (
         <svg
           width="24"
@@ -92,6 +96,7 @@ export function LandingFeatures() {
       title: t("features.card_5_title"),
       category: t("features.card_5_tag"),
       description: t("features.card_5_desc"),
+      span: 1,
       icon: (
         <svg
           width="24"
@@ -112,6 +117,7 @@ export function LandingFeatures() {
       title: t("features.card_6_title"),
       category: t("features.card_6_tag"),
       description: t("features.card_6_desc"),
+      span: 2,
       icon: (
         <svg
           width="24"
@@ -148,7 +154,12 @@ export function LandingFeatures() {
 
         <div className={classes.bentoGrid}>
           {features.map((feature) => (
-            <div className={classes.bentoCard} key={feature.title}>
+            <div
+              className={`${classes.bentoCard} ${
+                feature.span === 2 ? classes.bentoHeroCard : ""
+              }`}
+              key={feature.title}
+            >
               <div className={classes.bentoIconWrapper}>{feature.icon}</div>
               <span className={classes.bentoTag}>{feature.category}</span>
               <h3 className={classes.bentoTitle}>{feature.title}</h3>

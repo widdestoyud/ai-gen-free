@@ -12,16 +12,12 @@ import {
   Text,
   UnstyledButton,
 } from "@mantine/core";
-import {
-  CheckIcon,
-  ClockIcon,
-  ImageIcon,
-  ResolutionIcon,
-} from "./generate-icons";
+import { AppIcon } from "@/components/app-icon";
 import { STUDIO_ASPECTS } from "@/lib/aspect-ratio";
 import type { StudioRef } from "@/hooks/use-generate-studio";
 import { useI18n } from "@/lib/i18n";
 import classes from "./generate-studio.module.css";
+import { SpicyFilterPill } from "./spicy-filter-pill";
 
 const DURATIONS: Array<"6s" | "10s" | "15s"> = ["6s", "10s", "15s"];
 const RESOLUTIONS: Array<"480p" | "720p" | "1080p"> = ["480p", "720p", "1080p"];
@@ -33,6 +29,8 @@ export interface GenerateSettingsModalProps {
   spicyModeEnabled: boolean;
   spicyFilter: "normal" | "spicy";
   onSpicyFilterChange: (filter: "normal" | "spicy") => void;
+  /** Dipanggil setelah Spicy diaktifkan dari pill terkunci. */
+  onSpicyActivated: () => void;
   aspectRatio: string;
   onAspectRatioChange: (ratio: string) => void;
   videoResolution: "480p" | "720p" | "1080p";
@@ -50,6 +48,7 @@ export function GenerateSettingsModal({
   spicyModeEnabled,
   spicyFilter,
   onSpicyFilterChange,
+  onSpicyActivated,
   aspectRatio,
   onAspectRatioChange,
   videoResolution,
@@ -94,7 +93,7 @@ export function GenerateSettingsModal({
             variant="light"
             color="blue"
             fullWidth
-            leftSection={<ImageIcon size={16} />}
+            leftSection={<AppIcon name="image" size={16} />}
             onClick={handleAddRefClick}
           >
             {selectedRefs.length > 0
@@ -105,33 +104,20 @@ export function GenerateSettingsModal({
 
         <Divider color="dark.4" />
 
-        {/* Mode Standar / Spicy (hanya jika mode spicy pada profile diaktifkan) */}
-        {spicyModeEnabled ? (
-          <>
-            <Stack gap="xs">
-              <Text size="sm" fw={600} c="white">
-                {t("settings_modal.model_mode")}
-              </Text>
-              <div className={classes.settingsPillRow}>
-                <button
-                  type="button"
-                  className={`${classes.settingsPillBtn} ${spicyFilter === "normal" ? classes.settingsPillBtnActive : ""}`}
-                  onClick={() => onSpicyFilterChange("normal")}
-                >
-                  {t("mode_standard")}
-                </button>
-                <button
-                  type="button"
-                  className={`${classes.settingsPillBtn} ${spicyFilter === "spicy" ? classes.settingsPillBtnSpicyActive : ""}`}
-                  onClick={() => onSpicyFilterChange("spicy")}
-                >
-                  {t("mode_spicy")}
-                </button>
-              </div>
-            </Stack>
-            <Divider color="dark.4" />
-          </>
-        ) : null}
+        {/* Mode Standar / Spicy — terkunci bila Spicy Mode belum aktif (ADR 0020) */}
+        <Stack gap="xs">
+          <Text size="sm" fw={600} c="white">
+            {t("settings_modal.model_mode")}
+          </Text>
+          <SpicyFilterPill
+            variant="settings"
+            spicyModeEnabled={spicyModeEnabled}
+            filter={spicyFilter}
+            onChange={onSpicyFilterChange}
+            onActivated={onSpicyActivated}
+          />
+        </Stack>
+        <Divider color="dark.4" />
 
         {/* Aspek Rasio */}
         <Stack gap="xs">
@@ -158,7 +144,7 @@ export function GenerateSettingsModal({
                     <Text size="sm" fw={isSelected ? 700 : 500} c={isSelected ? "blue.4" : "white"}>
                       {item.value}
                     </Text>
-                    {isSelected ? <CheckIcon size={14} color="#3b82f6" /> : null}
+                    {isSelected ? <AppIcon name="check" size={14} color="#3b82f6" /> : null}
                   </Group>
                   <Group gap="xs" align="center">
                     <div className={classes.previewContainerSm}>
@@ -191,7 +177,7 @@ export function GenerateSettingsModal({
                       className={`${classes.settingsPillBtn} ${videoDuration === dur ? classes.settingsPillBtnActive : ""}`}
                       onClick={() => onVideoDurationChange(dur)}
                     >
-                      <ClockIcon size={13} />
+                      <AppIcon name="clock" size={13} />
                       <span>{dur}</span>
                     </button>
                   ))}
@@ -210,7 +196,7 @@ export function GenerateSettingsModal({
                       className={`${classes.settingsPillBtn} ${videoResolution === res ? classes.settingsPillBtnActive : ""}`}
                       onClick={() => onVideoResolutionChange(res)}
                     >
-                      <ResolutionIcon size={13} />
+                      <AppIcon name="monitor" size={13} />
                       <span>{res}</span>
                     </button>
                   ))}

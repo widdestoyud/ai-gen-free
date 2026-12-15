@@ -400,6 +400,7 @@
               "mode": "raw",
               "raw": "{\n  \"displayName\": \"Budi Santoso\",\n  \"phoneNumber\": \"081234567890\",\n  \"address\": \"Jl. Sudirman No. 123, Jakarta\"\n}"
             },
+            "description": "Ubah profil. Aktivasi Spicy Mode: {\"spicyModeEnabled\": true, \"spicyModeSource\": \"error_cta\" | \"studio_pill\" | \"profile\"}. spicyModeSource opsional, hanya dicatat di activity log; nilai tak dikenal diabaikan (ADR 0019).",
             "url": {
               "raw": "{{baseUrl}}/customer/profile",
               "host": [
@@ -475,8 +476,13 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/customer/models",
-              "host": ["{{baseUrl}}"],
-              "path": ["customer", "models"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "models"
+              ]
             },
             "description": "Katalog model generator yang enabled (pengganti /catalog/generate)."
           },
@@ -494,8 +500,13 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/customer/packages",
-              "host": ["{{baseUrl}}"],
-              "path": ["customer", "packages"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "packages"
+              ]
             },
             "description": "Paket topup poin (pengganti /catalog/topup)."
           },
@@ -1050,6 +1061,198 @@
           "response": []
         },
         {
+          "name": "POST /customer/support",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-session-token",
+                "value": "{{userSessionToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"invoice\",\n  \"message\": \"Invoice INV-594DDBBF sudah dibayar namun Sparks belum masuk ke akun saya.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/customer/support",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "support"
+              ]
+            },
+            "description": "Kirim tiket bantuan / pengaduan pelanggan resmi ke support@satulabs.id (anti-IDOR, rate limit 5x/30m, JSON body only).\\n\\nKategori yang didukung:\\n- invoice: Pembayaran & Invoice\\n- billing: Tagihan & Saldo Sparks\\n- generate: Render AI & Pemotongan Saldo\\n- account: Akun & Keamanan\\n- other: Pertanyaan & Masukan Lainnya\\n\\nPanjang pesan: 10 hingga 2.000 karakter setelah di-trim."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /customer/support (category: invoice)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-session-token",
+                "value": "{{userSessionToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"invoice\",\n  \"message\": \"Invoice INV-594DDBBF sudah dibayar via transfer manual namun saldo Sparks belum bertambah.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/customer/support",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "support"
+              ]
+            },
+            "description": "Contoh tiket bantuan kategori invoice (Pembayaran & Invoice)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /customer/support (category: billing)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-session-token",
+                "value": "{{userSessionToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"billing\",\n  \"message\": \"Terdapat perbedaan antara riwayat mutasi buku besar koin dengan saldo koin yang tampil pada akun saya.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/customer/support",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "support"
+              ]
+            },
+            "description": "Contoh tiket bantuan kategori billing (Tagihan & Saldo Sparks)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /customer/support (category: generate)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-session-token",
+                "value": "{{userSessionToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"generate\",\n  \"message\": \"Pengerjaan inferensi Job ID cmt99887766 gagal diproses oleh server namun status saldo Sparks tetap tertahan.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/customer/support",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "support"
+              ]
+            },
+            "description": "Contoh tiket bantuan kategori generate (Render AI & Pemotongan Saldo)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /customer/support (category: account)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-session-token",
+                "value": "{{userSessionToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"account\",\n  \"message\": \"Saya mengalami kendala saat verifikasi OTP login dari perangkat baru saya dan membutuhkan bantuan akun.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/customer/support",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "support"
+              ]
+            },
+            "description": "Contoh tiket bantuan kategori account (Akun & Keamanan)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /customer/support (category: other)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-session-token",
+                "value": "{{userSessionToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"other\",\n  \"message\": \"Pertanyaan seputar dokumentasi integrasi API SatuLabs serta saran penambahan rasio kanonik baru.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/customer/support",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "support"
+              ]
+            },
+            "description": "Contoh tiket bantuan kategori other (Pertanyaan & Masukan Lainnya)."
+          },
+          "response": []
+        },
+        {
           "name": "POST /customer/logout",
           "request": {
             "method": "POST",
@@ -1118,8 +1321,12 @@
             },
             "url": {
               "raw": "{{baseUrl}}/jobs",
-              "host": ["{{baseUrl}}"],
-              "path": ["jobs"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "jobs"
+              ]
             },
             "description": "Submit generate generic (202 + job_id). BFF Next /api/generate POST di-rewrite ke sini."
           },
@@ -1271,8 +1478,14 @@
             },
             "url": {
               "raw": "{{baseUrl}}/generate/siray/seedream-5.0-pro-t2i-spicy",
-              "host": ["{{baseUrl}}"],
-              "path": ["generate", "siray", "seedream-5.0-pro-t2i-spicy"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "generate",
+                "siray",
+                "seedream-5.0-pro-t2i-spicy"
+              ]
             },
             "description": "Submit Seedream 5.0 Pro t2i Spicy (bytedance/seedream-5.0-pro-t2i-spicy). Size wajib menurut Siray; default 1024x1024."
           },
@@ -1318,8 +1531,14 @@
             },
             "url": {
               "raw": "{{baseUrl}}/generate/siray/qwen-image-3-edit-spicy",
-              "host": ["{{baseUrl}}"],
-              "path": ["generate", "siray", "qwen-image-3-edit-spicy"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "generate",
+                "siray",
+                "qwen-image-3-edit-spicy"
+              ]
             },
             "description": "Submit Qwen Image 3 Edit Spicy (alibaba/qwen-image-3-edit-spicy). Memerlukan user dengan spicyModeEnabled=true dan menyertakan referensi image."
           },
@@ -1365,8 +1584,14 @@
             },
             "url": {
               "raw": "{{baseUrl}}/generate/siray/seedance-2.5-i2v",
-              "host": ["{{baseUrl}}"],
-              "path": ["generate", "siray", "seedance-2.5-i2v"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "generate",
+                "siray",
+                "seedance-2.5-i2v"
+              ]
             },
             "description": "Submit Seedance 2.5 I2V normal mode (bytedance/seedance-2.5-i2v). Default duration 6s, default resolution 480."
           },
@@ -1412,8 +1637,14 @@
             },
             "url": {
               "raw": "{{baseUrl}}/generate/siray/seedance-2.0-i2v-spicy",
-              "host": ["{{baseUrl}}"],
-              "path": ["generate", "siray", "seedance-2.0-i2v-spicy"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "generate",
+                "siray",
+                "seedance-2.0-i2v-spicy"
+              ]
             },
             "description": "Submit Seedance 2.0 I2V Spicy mode (bytedance/seedance-2.0-i2v-spicy). Memerlukan user dengan spicyModeEnabled=true. Default duration 6s, default resolution 480."
           },
@@ -1459,8 +1690,14 @@
             },
             "url": {
               "raw": "{{baseUrl}}/generate/siray/seedance-2.5-i2v-spicy",
-              "host": ["{{baseUrl}}"],
-              "path": ["generate", "siray", "seedance-2.5-i2v-spicy"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "generate",
+                "siray",
+                "seedance-2.5-i2v-spicy"
+              ]
             },
             "description": "Submit Seedance 2.5 I2V Spicy mode (bytedance/seedance-2.5-i2v-spicy). Memerlukan user dengan spicyModeEnabled=true. Default duration 6s, default resolution 480."
           },
@@ -1506,8 +1743,14 @@
             },
             "url": {
               "raw": "{{baseUrl}}/generate/siray/wan-2.7-i2v-uncensored",
-              "host": ["{{baseUrl}}"],
-              "path": ["generate", "siray", "wan-2.7-i2v-uncensored"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "generate",
+                "siray",
+                "wan-2.7-i2v-uncensored"
+              ]
             },
             "description": "Submit Wan 2.7 I2V Uncensored mode (alibaba/wan-2.7-i2v-uncensored). Memerlukan user dengan spicyModeEnabled=true. Default duration 6s, default resolution 480."
           },
@@ -1802,8 +2045,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/admin/models/settings",
-              "host": ["{{baseUrl}}"],
-              "path": ["admin", "models", "settings"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "models",
+                "settings"
+              ]
             },
             "description": "Mengambil konfigurasi model default generator (Image & Video) serta seluruh katalog model."
           },
@@ -1829,8 +2078,14 @@
             },
             "url": {
               "raw": "{{baseUrl}}/admin/models/settings",
-              "host": ["{{baseUrl}}"],
-              "path": ["admin", "models", "settings"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "models",
+                "settings"
+              ]
             },
             "description": "Mengatur model default yang aktif untuk Video (normal/spicy) dan Image (normal/spicy). Validasi ketat: model video tidak boleh diisi model gambar, dan sebaliknya."
           },

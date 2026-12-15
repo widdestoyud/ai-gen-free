@@ -189,6 +189,151 @@ test("submit seedream t2i spicy uses required size and omits gpt-only fields", a
   });
 });
 
+test("submit seedream i2i spicy uses required size, preserves image, and omits aspect_ratio", async () => {
+  const calls: { url: string; init?: RequestInit }[] = [];
+  const provider = new SirayProvider({
+    token: "secret",
+    fetch: async (url, init) => {
+      calls.push({ url: String(url), init });
+      return jsonResponse(200, { code: "success", data: { task_id: "seedream_i2i_1" } });
+    },
+  });
+  await provider.submit({
+    mode: "i2i",
+    modelId: "bytedance/seedream-5.0-pro-i2i-spicy",
+    prompt: "[TEST:DEV] enhance portrait photo",
+    params: {
+      aspectRatio: "9:16",
+      output_format: "png",
+      image: "https://example.com/source.webp",
+    },
+    inputFiles: [],
+  });
+  assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), {
+    model: "bytedance/seedream-5.0-pro-i2i-spicy",
+    prompt: "[TEST:DEV] enhance portrait photo",
+    image: "https://example.com/source.webp",
+    images: ["https://example.com/source.webp"],
+    size: "800x1424",
+    output_format: "png",
+  });
+});
+
+test("submit seedream t2i maps canonical 9:16 to 800x1424", async () => {
+  const calls: { url: string; init?: RequestInit }[] = [];
+  const provider = new SirayProvider({
+    token: "secret",
+    fetch: async (url, init) => {
+      calls.push({ url: String(url), init });
+      return jsonResponse(200, { code: "success", data: { task_id: "seedream_916" } });
+    },
+  });
+  await provider.submit({
+    mode: "t2i",
+    modelId: "bytedance/seedream-5.0-pro-t2i-spicy",
+    prompt: "portrait perempuan indonesia",
+    params: { aspectRatio: "9:16" },
+    inputFiles: [],
+  });
+  assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), {
+    model: "bytedance/seedream-5.0-pro-t2i-spicy",
+    prompt: "portrait perempuan indonesia",
+    size: "800x1424",
+  });
+});
+
+test("submit seedream t2i maps canonical 9:16 with tierSize 2k to 1584x2816", async () => {
+  const calls: { url: string; init?: RequestInit }[] = [];
+  const provider = new SirayProvider({
+    token: "secret",
+    fetch: async (url, init) => {
+      calls.push({ url: String(url), init });
+      return jsonResponse(200, { code: "success", data: { task_id: "seedream_916_2k" } });
+    },
+  });
+  await provider.submit({
+    mode: "t2i",
+    modelId: "bytedance/seedream-5.0-pro-t2i-spicy",
+    prompt: "portrait perempuan indonesia resolusi tinggi",
+    params: { aspectRatio: "9:16", tierSize: "2k" },
+    inputFiles: [],
+  });
+  assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), {
+    model: "bytedance/seedream-5.0-pro-t2i-spicy",
+    prompt: "portrait perempuan indonesia resolusi tinggi",
+    size: "1584x2816",
+  });
+});
+
+test("submit seedream t2i overrides invalid client size 576x1024 to canonical 800x1424 for 9:16", async () => {
+  const calls: { url: string; init?: RequestInit }[] = [];
+  const provider = new SirayProvider({
+    token: "secret",
+    fetch: async (url, init) => {
+      calls.push({ url: String(url), init });
+      return jsonResponse(200, { code: "success", data: { task_id: "seedream_override" } });
+    },
+  });
+  await provider.submit({
+    mode: "t2i",
+    modelId: "bytedance/seedream-5.0-pro-t2i-spicy",
+    prompt: "portrait perempuan indonesia",
+    params: { aspectRatio: "9:16", size: "576x1024" },
+    inputFiles: [],
+  });
+  assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), {
+    model: "bytedance/seedream-5.0-pro-t2i-spicy",
+    prompt: "portrait perempuan indonesia",
+    size: "800x1424",
+  });
+});
+
+test("submit seedream t2i uses custom size if in whitelist enum", async () => {
+  const calls: { url: string; init?: RequestInit }[] = [];
+  const provider = new SirayProvider({
+    token: "secret",
+    fetch: async (url, init) => {
+      calls.push({ url: String(url), init });
+      return jsonResponse(200, { code: "success", data: { task_id: "seedream_custom" } });
+    },
+  });
+  await provider.submit({
+    mode: "t2i",
+    modelId: "bytedance/seedream-5.0-pro-t2i-spicy",
+    prompt: "panorama sinematik",
+    params: { size: "1568x672" },
+    inputFiles: [],
+  });
+  assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), {
+    model: "bytedance/seedream-5.0-pro-t2i-spicy",
+    prompt: "panorama sinematik",
+    size: "1568x672",
+  });
+});
+
+test("submit seedream t2i falls back to 1024x1024 if size is invalid and no aspectRatio", async () => {
+  const calls: { url: string; init?: RequestInit }[] = [];
+  const provider = new SirayProvider({
+    token: "secret",
+    fetch: async (url, init) => {
+      calls.push({ url: String(url), init });
+      return jsonResponse(200, { code: "success", data: { task_id: "seedream_fallback" } });
+    },
+  });
+  await provider.submit({
+    mode: "t2i",
+    modelId: "bytedance/seedream-5.0-pro-t2i-spicy",
+    prompt: "kucing di taman",
+    params: { size: "576x1024" },
+    inputFiles: [],
+  });
+  assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), {
+    model: "bytedance/seedream-5.0-pro-t2i-spicy",
+    prompt: "kucing di taman",
+    size: "1024x1024",
+  });
+});
+
 test("getStatus maps SUCCESS outputs", async () => {
   const provider = new SirayProvider({
     token: "secret",
@@ -248,6 +393,25 @@ test("getStatus SUCCESS does not duplicate the same URL in outputs and fail_reas
   });
   const status = await provider.getStatus({ providerId: "siray", providerJobId: "image_abc" });
   assert.deepEqual(status.outputUrls, [url]);
+});
+
+test("getStatus maps FAILURE with moderation fail_reason to PROVIDER_POLICY W002", async () => {
+  const provider = new SirayProvider({
+    token: "secret",
+    fetch: async () =>
+      jsonResponse(200, {
+        code: "success",
+        data: {
+          task_id: "mod_job",
+          status: "FAILURE",
+          fail_reason:
+            'rejected by moderation: API returned non-200 status: 400, body: {"code":"moderation_blocked","message":"The request was rejected by moderation","param":null,"type":"invalid_request_error","safety_violations":[{"category":"sexual","level":2}]}',
+        },
+      }),
+  });
+  const status = await provider.getStatus({ providerId: "siray", providerJobId: "mod_job" });
+  assert.equal(status.state, "failed");
+  assert.equal(status.errorCode, JobErrorCodes.PROVIDER_POLICY);
 });
 
 test("policy 4xx is terminal PROVIDER_POLICY", async () => {

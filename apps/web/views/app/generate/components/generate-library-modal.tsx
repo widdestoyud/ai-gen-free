@@ -16,7 +16,7 @@ import {
   Tooltip,
   UnstyledButton,
 } from "@mantine/core";
-import { CheckIcon, PencilIcon, TrashIcon, ZoomIcon } from "./generate-icons";
+import { AppIcon } from "@/components/app-icon";
 import { isJobImage, type JobView } from "@/lib/job-status";
 import type { StudioUpload } from "@/hooks/use-generate-studio";
 import { useI18n } from "@/lib/i18n";
@@ -255,7 +255,7 @@ export function GenerateLibraryModal({
                         {selected ? (
                           <div className={classes.tileCheckOverlay}>
                             <div className={classes.tileCheckBadge}>
-                              <CheckIcon size={14} />
+                              <AppIcon name="check" size={14} />
                             </div>
                           </div>
                         ) : null}
@@ -286,7 +286,7 @@ export function GenerateLibraryModal({
                             }}
                             aria-label={t("library_modal.aria_zoom")}
                           >
-                            <ZoomIcon size={13} />
+                            <AppIcon name="zoom-in" size={13} />
                           </button>
                         </Tooltip>
 
@@ -305,7 +305,7 @@ export function GenerateLibraryModal({
                             }}
                             aria-label={t("library_modal.aria_edit_alias")}
                           >
-                            <PencilIcon size={13} />
+                            <AppIcon name="pencil" size={13} />
                           </button>
                         </Tooltip>
                       </div>
@@ -333,7 +333,7 @@ export function GenerateLibraryModal({
                           {selected && !item.uploading ? (
                             <div className={classes.tileCheckOverlay}>
                               <div className={classes.tileCheckBadge}>
-                                <CheckIcon size={14} />
+                                <AppIcon name="check" size={14} />
                               </div>
                             </div>
                           ) : null}
@@ -380,7 +380,7 @@ export function GenerateLibraryModal({
                                 }}
                                 aria-label={t("library_modal.aria_zoom")}
                               >
-                                <ZoomIcon size={13} />
+                                <AppIcon name="zoom-in" size={13} />
                               </button>
                             </Tooltip>
 
@@ -399,7 +399,7 @@ export function GenerateLibraryModal({
                                 }}
                                 aria-label={t("library_modal.aria_edit_alias")}
                               >
-                                <PencilIcon size={13} />
+                                <AppIcon name="pencil" size={13} />
                               </button>
                             </Tooltip>
 
@@ -413,7 +413,7 @@ export function GenerateLibraryModal({
                                 }}
                                 aria-label={t("library_modal.aria_delete")}
                               >
-                                <TrashIcon size={13} />
+                                <AppIcon name="trash" size={13} />
                               </button>
                             </Tooltip>
                           </div>

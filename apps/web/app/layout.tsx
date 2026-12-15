@@ -4,9 +4,19 @@ import { ColorSchemeScript, mantineHtmlProps } from "@mantine/core";
 import type { Metadata } from "next";
 import Script from "next/script";
 import type { ReactNode } from "react";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import { AppProviders } from "@/components/app-providers";
+import { AnalyticsTracker } from "@/components/analytics";
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  weight: ["400", "500", "600", "700", "800"],
+  display: "swap",
+});
 
 const gtmId = process.env.NEXT_PUBLIC_GTM_ID;
+const gaId = process.env.NEXT_PUBLIC_GA_ID;
 
 export const metadata: Metadata = {
   title: {
@@ -33,6 +43,21 @@ export const metadata: Metadata = {
     siteName: "satulabs.id",
     locale: "id_ID",
     type: "website",
+    images: [
+      {
+        url: "/landing-page/hero-main.avif",
+        width: 1280,
+        height: 720,
+        alt: "satulabs.id Studio AI",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "satulabs.id — Platform Studio AI Video & Photo",
+    description:
+      "Platform studio AI video dan photo untuk kamu yang ingin kebebasan kreasi sesungguhnya. Cukup beli sparks saat kamu butuh.",
+    images: ["/landing-page/hero-main.avif"],
   },
   robots: {
     index: true,
@@ -42,7 +67,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="id" {...mantineHtmlProps} suppressHydrationWarning>
+    <html lang="id" className={plusJakartaSans.variable} {...mantineHtmlProps} suppressHydrationWarning>
       <head>
         <ColorSchemeScript defaultColorScheme="dark" />
         {gtmId ? (
@@ -58,6 +83,27 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
             }}
           />
         ) : null}
+        {gaId ? (
+          <>
+            <Script
+              id="ga4-script"
+              strategy="afterInteractive"
+              src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}
+            />
+            <Script
+              id="ga4-config"
+              strategy="afterInteractive"
+              dangerouslySetInnerHTML={{
+                __html: `window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', '${gaId}', {
+  page_path: window.location.pathname,
+});`,
+              }}
+            />
+          </>
+        ) : null}
       </head>
       <body suppressHydrationWarning>
         {gtmId ? (
@@ -70,6 +116,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
             />
           </noscript>
         ) : null}
+        <AnalyticsTracker />
         <AppProviders>{children}</AppProviders>
       </body>
     </html>

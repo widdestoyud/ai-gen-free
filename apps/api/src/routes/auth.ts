@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { AuthResponses, ErrorCodes } from "@ai-gen-free/core";
+import { AuthResponses, ErrorCodes, AppError, SUPPORT_CATEGORIES } from "@ai-gen-free/core";
 import {
   AuthError,
   changeUserPassword,
@@ -16,6 +16,7 @@ import {
   validateEmailToken,
   validateOtp,
   validatePasswordResetToken,
+  submitSupportRequest,
 } from "../auth/service.js";
 import type { EmailPort } from "@ai-gen-free/core";
 import { requestIp, sendError } from "../http.js";
@@ -394,6 +395,7 @@ export async function registerAuthRoutes(
         acceptUploadPolicy?: unknown;
         dateOfBirth?: unknown;
         spicyModeEnabled?: unknown;
+        spicyModeSource?: unknown;
       };
 
       const result = await updateUserProfile(session.user.id, {
@@ -633,4 +635,74 @@ export async function registerAuthRoutes(
     },
     handlePasswordResetConfirm,
   );
+
+  // -------------------------------------------------------------
+  // 14. BANTUAN & PENGADUAN PELANGGAN (POST /customer/support)
+  // Input: category (5 enum), message (10-2000 chars)
+  // -------------------------------------------------------------
+  const handleCustomerSupport = async (req: any, reply: any) => {
+    try {
+      const context = {
+        ip: requestIp(req),
+        userAgent: typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : undefined,
+      };
+      const session = await userFromCookie(sessionTokenFromReq(req), "user", context);
+      if (!session) {
+        return reply.status(401).send({
+          transaction_id: req.id,
+          error: {
+            code: AuthResponses.errors.UNAUTHENTICATED.code,
+            message: AuthResponses.errors.UNAUTHENTICATED.message,
+          },
+        });
+      }
+
+      const body = (req.body ?? {}) as {
+        category?: unknown;
+        message?: unknown;
+      };
+
+      const category = typeof body.category === "string" ? body.category.trim() : "";
+      const rawMessage = typeof body.message === "string" ? body.message : "";
+      const trimmedMessage = rawMessage.trim();
+
+      if (
+        !SUPPORT_CATEGORIES.includes(category as any) ||
+        trimmedMessage.length < 10 ||
+        trimmedMessage.length > 2000
+      ) {
+        throw new AppError(
+          ErrorCodes.VALIDATION_ERROR,
+          AuthResponses.errors.SUPPORT_INVALID_PAYLOAD.message,
+          400,
+        );
+      }
+
+      const result = await submitSupportRequest(session.user.id, {
+        category: category as any,
+        message: trimmedMessage,
+        redis: deps.redis,
+        mailer: deps.mailer,
+        user: {
+          id: session.user.id,
+          email: session.user.email,
+          displayName: session.user.displayName,
+        },
+        req: { ip: requestIp(req), headers: req.headers },
+      });
+
+      return reply.status(200).send({
+        transaction_id: req.id,
+        ok: true,
+        success: true,
+        data: { success: true },
+        meta: { transaction_id: req.id },
+        message: result.message,
+      });
+    } catch (err) {
+      return sendError(reply, err, req);
+    }
+  };
+
+  app.post("/customer/support", handleCustomerSupport);
 }

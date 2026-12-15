@@ -4,6 +4,7 @@ import { AuthResponses, ErrorCodes, type ObjectStorage } from "@ai-gen-free/core
 import { AuthError, loginAdmin, logout, registerAdmin, userFromCookie } from "../auth/service.js";
 import { requestIp, sendError } from "../http.js";
 import {
+  AVAILABLE_ONLINE_GATEWAYS,
   parseAdjustBody,
   parseCooldownSecondsValue,
   parseIdempotencyKey,
@@ -290,7 +291,7 @@ export async function registerAdminRoutes(app: FastifyInstance, deps: { storage:
       const settings = await getPaymentSettings();
       return {
         ...settings,
-        availableGateways: ["xendit", "midtrans"],
+        availableGateways: [...AVAILABLE_ONLINE_GATEWAYS],
       };
     } catch (err) {
       return sendError(reply, err);
@@ -315,7 +316,7 @@ export async function registerAdminRoutes(app: FastifyInstance, deps: { storage:
       });
       return {
         ...settings,
-        availableGateways: ["xendit", "midtrans"],
+        availableGateways: [...AVAILABLE_ONLINE_GATEWAYS],
       };
     } catch (err) {
       return sendError(reply, err);

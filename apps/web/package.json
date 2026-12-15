@@ -6,27 +6,28 @@
     "dev": "next dev --port 3000",
     "build": "next build",
     "start": "next start --port 3000",
-    "test": "tsx --test lib/*.test.ts lib/i18n/*.test.ts"
+    "test": "tsx --test lib/*.test.ts lib/**/*.test.ts"
   },
   "dependencies": {
     "@mantine/core": "^8.3.18",
     "@mantine/hooks": "^8.3.18",
-    "@tanstack/query-sync-storage-persister": "^5.104.0",
-    "@tanstack/react-query": "^5.104.0",
-    "@tanstack/react-query-persist-client": "^5.104.0",
+    "@tanstack/query-sync-storage-persister": "^5.104.5",
+    "@tanstack/react-query": "^5.104.5",
+    "@tanstack/react-query-persist-client": "^5.104.5",
     "@types/negotiator": "^0.6.5",
+    "lucide-react": "^1.57.0",
     "negotiator": "^1.1.0",
-    "next": "^15.5.2",
+    "next": "15.5.28",
     "next-auth": "5.0.0-beta.32",
     "next-intl": "^4.14.9",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/node": "^22.18.0",
-    "@types/react": "^19.1.12",
-    "@types/react-dom": "^19.1.9",
-    "postcss": "^8.5.28",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "postcss": "^8.5.31",
     "postcss-preset-mantine": "^1.18.0",
     "postcss-simple-vars": "^7.0.1",
     "typescript": "^5.9.2"

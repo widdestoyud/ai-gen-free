@@ -22,116 +22,8 @@ import { requestJson } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import { ErrorAlert } from "@/components/error-alert";
 import { MaskCanvas, type MaskCanvasRef, type ToolMode } from "./mask-canvas";
+import { AppIcon } from "@/components/app-icon";
 import classes from "./inpaint-editor.module.css";
-
-function BrushIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08" />
-      <path d="M7.07 14.94c-1.66 0-3 1.34-3 3 0 .83.34 1.58.88 2.12C5.5 20.62 6.25 21 7.07 21c1.66 0 3-1.34 3-3 0-.82-.34-1.57-.88-2.11" />
-    </svg>
-  );
-}
-
-function EraserIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21" />
-      <path d="M22 21H7" />
-      <path d="m5 11 9 9" />
-    </svg>
-  );
-}
-
-function UndoIcon({ size = 14 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M3 7v6h6" />
-      <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
-    </svg>
-  );
-}
-
-function RedoIcon({ size = 14 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M21 7v6h-6" />
-      <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7" />
-    </svg>
-  );
-}
-
-function TrashIcon({ size = 14 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M3 6h18" />
-      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-    </svg>
-  );
-}
-
-function SparkleIcon({ size = 14 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
-    </svg>
-  );
-}
 
 type InpaintEditorModalProps = {
   opened: boolean;
@@ -249,7 +141,7 @@ export function InpaintEditorModal({ opened, onClose, item, onSuccess }: Inpaint
         </div>
 
         <Group gap="xs">
-          <Badge color="violet" variant="light" size="md" leftSection={<SparkleIcon size={12} />}>
+          <Badge color="violet" variant="light" size="md" leftSection={<AppIcon name="sparkles" size={12} />}>
             10 Sparks
           </Badge>
           <ActionIcon
@@ -290,7 +182,7 @@ export function InpaintEditorModal({ opened, onClose, item, onSuccess }: Inpaint
                   className={`${classes.toolBtn} ${toolMode === "brush" ? classes.toolBtnActive : ""}`}
                   onClick={() => setToolMode("brush")}
                 >
-                  <BrushIcon size={15} />
+                  <AppIcon name="paintbrush" size={15} />
                   <span>Kuas (Mask)</span>
                 </button>
                 <button
@@ -298,7 +190,7 @@ export function InpaintEditorModal({ opened, onClose, item, onSuccess }: Inpaint
                   className={`${classes.toolBtn} ${toolMode === "eraser" ? classes.toolBtnEraserActive : ""}`}
                   onClick={() => setToolMode("eraser")}
                 >
-                  <EraserIcon size={15} />
+                  <AppIcon name="eraser" size={15} />
                   <span>Penghapus</span>
                 </button>
               </div>
@@ -356,7 +248,7 @@ export function InpaintEditorModal({ opened, onClose, item, onSuccess }: Inpaint
                   className={classes.actionBtn}
                   disabled={!canUndo}
                   onClick={() => maskCanvasRef.current?.undo()}
-                  leftSection={<UndoIcon size={13} />}
+                  leftSection={<AppIcon name="undo" size={13} />}
                 >
                   Undo
                 </Button>
@@ -366,7 +258,7 @@ export function InpaintEditorModal({ opened, onClose, item, onSuccess }: Inpaint
                   className={classes.actionBtn}
                   disabled={!canRedo}
                   onClick={() => maskCanvasRef.current?.redo()}
-                  leftSection={<RedoIcon size={13} />}
+                  leftSection={<AppIcon name="redo" size={13} />}
                 >
                   Redo
                 </Button>
@@ -377,7 +269,7 @@ export function InpaintEditorModal({ opened, onClose, item, onSuccess }: Inpaint
                   className={classes.actionBtn}
                   disabled={!hasMask && !canUndo}
                   onClick={() => maskCanvasRef.current?.clearMask()}
-                  leftSection={<TrashIcon size={13} />}
+                  leftSection={<AppIcon name="trash" size={13} />}
                 >
                   Hapus
                 </Button>
@@ -422,7 +314,7 @@ export function InpaintEditorModal({ opened, onClose, item, onSuccess }: Inpaint
               fullWidth
               loading={isSubmitting}
               onClick={handleSubmit}
-              leftSection={<SparkleIcon size={16} />}
+              leftSection={<AppIcon name="sparkles" size={16} />}
             >
               Mulai Inpaint (10 Sparks)
             </Button>

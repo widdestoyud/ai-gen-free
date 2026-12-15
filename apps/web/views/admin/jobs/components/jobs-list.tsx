@@ -2,10 +2,12 @@
 
 import { useState, type FormEvent } from "react";
 import {
+  Alert,
   Badge,
   Button,
   CloseButton,
   Group,
+  Modal,
   Pagination,
   Paper,
   Select,
@@ -23,44 +25,9 @@ import type { AdminJobRow } from "@/lib/admin";
 import type { PaginationMeta } from "@/app/admin/page";
 import { formatDateId } from "@/lib/format";
 import { jobStatusLabel } from "@/lib/job-status";
+import { AppIcon } from "@/components/app-icon";
+import { requestJson } from "@/lib/api";
 import classes from "./jobs-list.module.css";
-
-function DownloadIcon() {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-      <polyline points="7 10 12 15 17 10" />
-      <line x1="12" y1="15" x2="12" y2="3" />
-    </svg>
-  );
-}
-
-function SearchIcon() {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="11" cy="11" r="8" />
-      <line x1="21" y1="21" x2="16.65" y2="16.65" />
-    </svg>
-  );
-}
 
 const STATUS_OPTIONS = [
   { value: "all", label: "Semua status" },
@@ -136,6 +103,48 @@ export function AdminJobsList({
 }) {
   const router = useRouter();
   const [query, setQuery] = useState(currentParams?.q ?? "");
+  const [promotingJob, setPromotingJob] = useState<AdminJobRow | null>(null);
+  const [promoteTitle, setPromoteTitle] = useState("");
+  const [promoteAuthor, setPromoteAuthor] = useState("Satulabs Studio");
+  const [promoteLoading, setPromoteLoading] = useState(false);
+  const [promoteSuccess, setPromoteSuccess] = useState<string | null>(null);
+  const [promoteError, setPromoteError] = useState<string | null>(null);
+
+  const handlePromoteSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!promotingJob) return;
+    setPromoteLoading(true);
+    setPromoteError(null);
+    setPromoteSuccess(null);
+
+    try {
+      const res = await requestJson<{ item: { id: string; title: string } }>(
+        `/api/admin/jobs/${promotingJob.id}/promote-showcase`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            title: promoteTitle.trim() || undefined,
+            author: promoteAuthor.trim() || undefined,
+          }),
+        }
+      );
+
+      if (res.ok) {
+        setPromoteSuccess("Karya berhasil dipromosikan ke etalase Showcase!");
+        setTimeout(() => {
+          setPromotingJob(null);
+          setPromoteSuccess(null);
+        }, 1500);
+      } else {
+        setPromoteError(res.message || "Gagal mempromosikan ke showcase");
+      }
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : "Terjadi kesalahan saat mempromosikan";
+      setPromoteError(errorMsg);
+    } finally {
+      setPromoteLoading(false);
+    }
+  };
 
   function navigateQuery(overrides: {
     q?: string;
@@ -265,7 +274,7 @@ export function AdminJobsList({
             placeholder="Cari email pemilik..."
             value={query}
             onChange={(e) => setQuery(e.currentTarget.value)}
-            leftSection={<SearchIcon />}
+            leftSection={<AppIcon name="search" size={14} />}
             className={classes.searchInput}
           />
           <Select
@@ -303,7 +312,7 @@ export function AdminJobsList({
           <Button
             size="xs"
             variant="default"
-            leftSection={<DownloadIcon />}
+            leftSection={<AppIcon name="download" size={14} />}
             onClick={exportCsv}
             disabled={jobs.length === 0}
           >
@@ -382,15 +391,34 @@ export function AdminJobsList({
                   </Tooltip>
                 </Table.Td>
                 <Table.Td className={classes.actionCell}>
-                  <Button
-                    component={AppLink}
-                    href={`/admin/jobs/${job.id}`}
-                    variant="light"
-                    size="xs"
-                    radius="md"
-                  >
-                    Detail
-                  </Button>
+                  <Group gap={6} justify="flex-end" wrap="nowrap">
+                    <Button
+                      component={AppLink}
+                      href={`/admin/jobs/${job.id}`}
+                      variant="light"
+                      size="xs"
+                      radius="md"
+                    >
+                      Detail
+                    </Button>
+                    {job.status === "succeeded" && !job.purged && (
+                      <Button
+                        variant="outline"
+                        color="teal"
+                        size="xs"
+                        radius="md"
+                        onClick={() => {
+                          setPromotingJob(job);
+                          setPromoteTitle(job.promptPreview ? job.promptPreview.slice(0, 60) : "Showcase " + job.id.slice(-6));
+                          setPromoteAuthor("Satulabs Studio");
+                          setPromoteError(null);
+                          setPromoteSuccess(null);
+                        }}
+                      >
+                        Jadikan Showcase
+                      </Button>
+                    )}
+                  </Group>
                 </Table.Td>
               </Table.Tr>
             );
@@ -469,15 +497,34 @@ export function AdminJobsList({
                       {job.cost} Poin • {formatDateId(job.createdAt)}
                     </Text>
                   </div>
-                  <Button
-                    component={AppLink}
-                    href={`/admin/jobs/${job.id}`}
-                    variant="light"
-                    size="xs"
-                    radius="md"
-                  >
-                    Detail
-                  </Button>
+                  <Group gap={6}>
+                    <Button
+                      component={AppLink}
+                      href={`/admin/jobs/${job.id}`}
+                      variant="light"
+                      size="xs"
+                      radius="md"
+                    >
+                      Detail
+                    </Button>
+                    {job.status === "succeeded" && !job.purged && (
+                      <Button
+                        variant="outline"
+                        color="teal"
+                        size="xs"
+                        radius="md"
+                        onClick={() => {
+                          setPromotingJob(job);
+                          setPromoteTitle(job.promptPreview ? job.promptPreview.slice(0, 60) : "Showcase " + job.id.slice(-6));
+                          setPromoteAuthor("Satulabs Studio");
+                          setPromoteError(null);
+                          setPromoteSuccess(null);
+                        }}
+                      >
+                        Showcase
+                      </Button>
+                    )}
+                  </Group>
                 </div>
               </div>
             );
@@ -501,6 +548,73 @@ export function AdminJobsList({
           />
         )}
       </div>
+
+      <Modal
+        opened={Boolean(promotingJob)}
+        onClose={() => {
+          if (!promoteLoading) setPromotingJob(null);
+        }}
+        title="Promosikan ke Showcase Beranda"
+        centered
+        size="md"
+      >
+        <form onSubmit={handlePromoteSubmit}>
+          <Stack gap="md">
+            <Text size="xs" c="dimmed">
+              Job ID: <strong>{promotingJob?.id}</strong> ({promotingJob?.mode.toUpperCase()} · {promotingJob?.modelId})
+            </Text>
+
+            <TextInput
+              label="Judul Showcase"
+              description="Judul karya yang akan tampil di kartu galeri"
+              value={promoteTitle}
+              onChange={(e) => setPromoteTitle(e.currentTarget.value)}
+              placeholder="Contoh: Cyberpunk Neon Portrait"
+              required
+            />
+
+            <TextInput
+              label="Nama Kreator (Author)"
+              value={promoteAuthor}
+              onChange={(e) => setPromoteAuthor(e.currentTarget.value)}
+              placeholder="Satulabs Studio"
+              required
+            />
+
+            {promoteSuccess && (
+              <Alert color="teal" title="Berhasil">
+                {promoteSuccess}
+              </Alert>
+            )}
+
+            {promoteError && (
+              <Alert color="red" title="Gagal">
+                {promoteError}
+              </Alert>
+            )}
+
+            <Group justify="flex-end" gap="sm" mt="sm">
+              <Button
+                variant="default"
+                onClick={() => setPromotingJob(null)}
+                disabled={promoteLoading}
+                size="sm"
+              >
+                Batal
+              </Button>
+              <Button
+                type="submit"
+                variant="gradient"
+                gradient={{ from: "#3b82f6", to: "#8b5cf6", deg: 135 }}
+                loading={promoteLoading}
+                size="sm"
+              >
+                Promosikan Sekarang
+              </Button>
+            </Group>
+          </Stack>
+        </form>
+      </Modal>
     </Paper>
   );
 }

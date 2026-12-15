@@ -15,6 +15,11 @@ export const SIRAY_GENERATE_SLUGS: Record<string, { modelId: string; mode?: "t2i
     mode: "t2i",
     defaultParams: { size: "1024x1024", output_format: "png" },
   },
+  "seedream-5.0-pro-i2i-spicy": {
+    modelId: "bytedance/seedream-5.0-pro-i2i-spicy",
+    mode: "i2i",
+    defaultParams: { size: "1024x1024", output_format: "png" },
+  },
   "qwen-image-3-edit-spicy": {
     modelId: "alibaba/qwen-image-3-edit-spicy",
     mode: "i2i",

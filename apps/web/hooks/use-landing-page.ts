@@ -1,14 +1,21 @@
 "use client";
 
 import { useCallback, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useLogin } from "./use-login";
 import { useRegister } from "./use-register";
 import { useForgotPassword } from "./use-forgot-password";
+import { useShowcase } from "./use-showcase";
+import { setPendingRemix } from "@/lib/studio-config";
+import { requestJson } from "@/lib/api";
+import type { PublicShowcaseItem } from "@/lib/showcase";
 
 export function useLandingPage() {
+  const router = useRouter();
   const login = useLogin();
   const register = useRegister();
   const forgotPassword = useForgotPassword();
+  const showcase = useShowcase();
 
   const scrollToSection = useCallback((sectionId: string) => {
     const el = document.getElementById(sectionId);
@@ -83,10 +90,38 @@ export function useLandingPage() {
     }
   }, [login, register]);
 
+  const handleTryPromptInStudio = useCallback(async (item: PublicShowcaseItem) => {
+    // 1. Simpan remix payload ke sessionStorage
+    setPendingRemix({
+      prompt: item.prompt,
+      modelId: item.modelId as any,
+      mediaType: item.mediaType === "video" ? "video" : "image",
+      aspectRatio: item.aspectRatio as any,
+      ts: Date.now(),
+    });
+
+    showcase.closeInspector();
+
+    // 2. Cek apakah pengguna sudah memiliki sesi login aktif
+    try {
+      const res = await requestJson<{ user: { id: string } }>("/api/customer-profile");
+      if (res.ok && res.data?.user?.id) {
+        router.push("/app/generate");
+        return;
+      }
+    } catch {
+      // Unauthenticated
+    }
+
+    // Belum login: buka modal masuk
+    login.openLogin();
+  }, [showcase, login, router]);
+
   return {
     login,
     register,
     forgotPassword,
+    showcase,
     scrollToSection,
     handleStartCreation,
     handleOpenLogin,
@@ -94,5 +129,6 @@ export function useLandingPage() {
     handleBackToLoginFromForgot,
     handleOpenRegisterFromLogin,
     handleOpenLoginFromRegister,
+    handleTryPromptInStudio,
   };
 }

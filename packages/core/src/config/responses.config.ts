@@ -154,6 +154,11 @@ export const AuthResponses = {
       status: 409,
       message: "Akun kamu sudah terdaftar, silakan masuk menggunakan metode lain.",
     },
+    SUPPORT_INVALID_PAYLOAD: {
+      code: "E002",
+      status: 400,
+      message: "Kategori bantuan tidak valid atau panjang pesan harus antara 10 hingga 2.000 karakter.",
+    },
   } satisfies Record<string, ErrorDefinition>,
 
   // === RESPON SUKSES ===
@@ -213,6 +218,10 @@ export const AuthResponses = {
     PASSWORD_CHANGED: {
       status: 200,
       message: "Kata sandi berhasil diubah.",
+    },
+    SUPPORT_REQUEST_SENT: {
+      status: 200,
+      message: "Pesan bantuan Anda telah berhasil dikirim. Tim SatuLabs akan menindaklanjuti dan membalas langsung ke alamat email akun Anda.",
     },
   } satisfies Record<string, SuccessDefinition>,
 } as const;

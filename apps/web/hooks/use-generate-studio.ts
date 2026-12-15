@@ -34,6 +34,7 @@ import {
   type ComposerSnapshot,
   type CustomerTemplate,
 } from "@/lib/template-apply";
+import { effectiveSpicyFilter, isJobModelSpicy } from "@/lib/spicy-activation";
 import { useWallet } from "./use-wallet";
 
 export { STUDIO_ASPECTS, getAspectMetadata, transformAspectRatioToSize, type AspectRatioId, type AspectRatioOption };
@@ -99,6 +100,18 @@ function setStoredActiveJobId(jobId: string | null): void {
     }
   } catch {}
 }
+
+import {
+  getStoredStudioConfig,
+  setStoredStudioConfig,
+  isValidStudioAspect,
+  consumePendingRemix,
+  type StoredStudioConfig,
+  type PendingStudioRemix,
+} from "@/lib/studio-config";
+
+export { getStoredStudioConfig, setStoredStudioConfig, isValidStudioAspect, consumePendingRemix, type StoredStudioConfig, type PendingStudioRemix };
+
 
 const DEFAULT_T2I_MODEL_ID = "t2i-standard";
 const DEFAULT_I2I_MODEL_ID = "i2i-standard";
@@ -284,10 +297,18 @@ export function useGenerateStudio(props?: {
     initialData: props?.jobs ? { jobs: props.jobs, nextGenerateAt: props.nextGenerateAt ?? null } : undefined,
   });
 
-  const [mediaType, setMediaType] = useState<"image" | "video">("image");
+  const [mediaType, setMediaTypeState] = useState<"image" | "video">(() => {
+    const cfg = getStoredStudioConfig();
+    if (cfg.mediaType === "image" || cfg.mediaType === "video") return cfg.mediaType;
+    return "image";
+  });
   const [spicyModeEnabled, setSpicyModeEnabled] = useState(() => props?.initialSpicyModeEnabled ?? false);
   const [hasDob, setHasDob] = useState(() => props?.initialHasDob ?? false);
-  const [spicyFilter, setSpicyFilter] = useState<"normal" | "spicy">("normal");
+  const [spicyFilter, setSpicyFilterState] = useState<"normal" | "spicy">(() => {
+    const cfg = getStoredStudioConfig();
+    if (cfg.spicyFilter === "normal" || cfg.spicyFilter === "spicy") return cfg.spicyFilter;
+    return "normal";
+  });
   const [selectedRefs, setSelectedRefs] = useState<StudioRef[]>([]);
   const hasImageRefs = selectedRefs.length > 0;
   const effectiveMode: "t2i" | "i2i" | "t2v" | "i2v" =
@@ -298,10 +319,90 @@ export function useGenerateStudio(props?: {
   );
   const [jobs, setJobs] = useState<JobView[]>(() => props?.jobs ?? []);
   const [modelId, setModelId] = useState(() => pickInitialModel(catalog, effectiveMode, spicyFilter, props?.defaults));
-  const [videoDuration, setVideoDuration] = useState<"6s" | "10s" | "15s">("6s");
-  const [videoResolution, setVideoResolution] = useState<"480p" | "720p" | "1080p">("480p");
+  const [videoDuration, setVideoDurationState] = useState<"6s" | "10s" | "15s">(() => {
+    const cfg = getStoredStudioConfig();
+    if (cfg.videoDuration && ["6s", "10s", "15s"].includes(cfg.videoDuration)) {
+      return cfg.videoDuration;
+    }
+    return "6s";
+  });
+  const [videoResolution, setVideoResolutionState] = useState<"480p" | "720p" | "1080p">(() => {
+    const cfg = getStoredStudioConfig();
+    if (cfg.videoResolution && ["480p", "720p", "1080p"].includes(cfg.videoResolution)) {
+      return cfg.videoResolution;
+    }
+    return "480p";
+  });
   const [prompt, setPrompt] = useState("");
-  const [aspectRatio, setAspectRatio] = useState("3:2");
+  const [imageAspectRatio, setImageAspectRatio] = useState<string>(() => {
+    const cfg = getStoredStudioConfig();
+    if (cfg.imageAspectRatio && STUDIO_ASPECTS.some((a) => a.value === cfg.imageAspectRatio)) {
+      return cfg.imageAspectRatio;
+    }
+    return "3:2";
+  });
+  const [videoAspectRatio, setVideoAspectRatio] = useState<string>(() => {
+    const cfg = getStoredStudioConfig();
+    if (cfg.videoAspectRatio && STUDIO_ASPECTS.some((a) => a.value === cfg.videoAspectRatio)) {
+      return cfg.videoAspectRatio;
+    }
+    return "16:9";
+  });
+
+  const aspectRatio = mediaType === "video" ? videoAspectRatio : imageAspectRatio;
+
+  const setMediaType = (type: "image" | "video") => {
+    setMediaTypeState(type);
+    setStoredStudioConfig({ mediaType: type });
+  };
+
+  const setVideoDuration = (dur: "6s" | "10s" | "15s") => {
+    setVideoDurationState(dur);
+    setStoredStudioConfig({ videoDuration: dur });
+  };
+
+  const setVideoResolution = (res: "480p" | "720p" | "1080p") => {
+    setVideoResolutionState(res);
+    setStoredStudioConfig({ videoResolution: res });
+  };
+
+  const setSpicyFilter = (filter: "normal" | "spicy") => {
+    setSpicyFilterState(filter);
+    setStoredStudioConfig({ spicyFilter: filter });
+    if (filter === "normal") setSpicySwitchNotice(false);
+  };
+
+  const setAspectRatio = (ratio: string) => {
+    if (mediaType === "video") {
+      setVideoAspectRatio(ratio);
+      setStoredStudioConfig({ videoAspectRatio: ratio });
+    } else {
+      setImageAspectRatio(ratio);
+      setStoredStudioConfig({ imageAspectRatio: ratio });
+    }
+  };
+
+  useEffect(() => {
+    const cfg = getStoredStudioConfig();
+    if (cfg.mediaType && (cfg.mediaType === "image" || cfg.mediaType === "video")) {
+      setMediaTypeState(cfg.mediaType);
+    }
+    if (cfg.imageAspectRatio && STUDIO_ASPECTS.some((a) => a.value === cfg.imageAspectRatio)) {
+      setImageAspectRatio(cfg.imageAspectRatio);
+    }
+    if (cfg.videoAspectRatio && STUDIO_ASPECTS.some((a) => a.value === cfg.videoAspectRatio)) {
+      setVideoAspectRatio(cfg.videoAspectRatio);
+    }
+    if (cfg.videoDuration && ["6s", "10s", "15s"].includes(cfg.videoDuration)) {
+      setVideoDurationState(cfg.videoDuration);
+    }
+    if (cfg.videoResolution && ["480p", "720p", "1080p"].includes(cfg.videoResolution)) {
+      setVideoResolutionState(cfg.videoResolution);
+    }
+    if (cfg.spicyFilter && (cfg.spicyFilter === "normal" || cfg.spicyFilter === "spicy")) {
+      setSpicyFilterState(cfg.spicyFilter);
+    }
+  }, []);
   const [error, setError] = useState("");
   const [errorCode, setErrorCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -349,6 +450,10 @@ export function useGenerateStudio(props?: {
 
   const userCheckedRef = useRef(false);
   const completedJobIdsRef = useRef<Set<string>>(new Set());
+  /** Model (ID opaque) job aktif terakhir — untuk menentukan CTA Spicy saat gagal (ADR 0019). */
+  const activeModelIdRef = useRef<string | undefined>(undefined);
+  const [failedJobModelId, setFailedJobModelId] = useState<string | undefined>(undefined);
+  const [spicySwitchNotice, setSpicySwitchNotice] = useState(false);
   const handledUrlJobIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -381,7 +486,10 @@ export function useGenerateStudio(props?: {
     if (userStatusQuery.data) {
       userCheckedRef.current = true;
       setUploadPolicyAccepted(Boolean(userStatusQuery.data.uploadPolicyAcceptedAt));
-      setSpicyModeEnabled(Boolean(userStatusQuery.data.spicyModeEnabled));
+      const enabled = Boolean(userStatusQuery.data.spicyModeEnabled);
+      setSpicyModeEnabled(enabled);
+      // Filter "spicy" tersimpan dari sesi lama tidak berlaku saat Spicy Mode nonaktif (ADR 0020).
+      setSpicyFilterState((prev) => effectiveSpicyFilter(prev, enabled));
       if (userStatusQuery.data.dateOfBirth !== undefined) {
         setHasDob(Boolean(userStatusQuery.data.dateOfBirth));
       }
@@ -666,6 +774,28 @@ export function useGenerateStudio(props?: {
     return () => window.clearInterval(tick);
   }, [cooldownUntil]);
 
+  // D6 Funnel Auto-Fill Studio: konsumsi pending remix dari sessionStorage
+  useEffect(() => {
+    const remix = consumePendingRemix();
+    if (!remix) return;
+
+    const nextMode = remix.mediaType === "video" ? "t2v" : "t2i";
+    prevModeRef.current = nextMode;
+
+    setMediaTypeState(remix.mediaType);
+    if (remix.mediaType === "video") {
+      setVideoAspectRatio(remix.aspectRatio);
+    } else {
+      setImageAspectRatio(remix.aspectRatio);
+    }
+    setModelId(remix.modelId);
+    setPrompt(remix.prompt);
+
+    if (textareaRef.current) {
+      textareaRef.current.focus();
+    }
+  }, []);
+
   useEffect(() => {
     return () => {
       for (const item of uploads) URL.revokeObjectURL(item.url);
@@ -686,9 +816,12 @@ export function useGenerateStudio(props?: {
         if (cancelled || !result.ok) return;
         const data = result.data;
         setActiveJob(data);
+        if (data.modelId) activeModelIdRef.current = data.modelId;
 
         if (data.status === "succeeded") {
           completedJobIdsRef.current.add(data.id);
+          setPrompt("");
+          setSelectedRefs([]);
           if (hasLiveOutput(data.output)) {
             setLastGeneratedJob(data);
           }
@@ -714,6 +847,7 @@ export function useGenerateStudio(props?: {
           completedJobIdsRef.current.add(data.id);
           setError(jobErrorMessage(data.errorCode, data.errorMessage));
           setErrorCode(data.errorCode ?? "JOB_FAILED");
+          setFailedJobModelId(data.modelId ?? activeModelIdRef.current);
           setActiveJobId(null);
           setActiveJob(null);
           setJobs((prev) => [data, ...prev.filter((j) => j.id !== data.id)]);
@@ -761,6 +895,9 @@ export function useGenerateStudio(props?: {
             completedJobIdsRef.current.add(activeJobId!);
             setError(jobErrorMessage(payload.errorCode, payload.errorMessage));
             setErrorCode(payload.errorCode ?? "JOB_FAILED");
+            setFailedJobModelId(
+              (typeof payload.modelId === "string" ? payload.modelId : undefined) ?? activeModelIdRef.current,
+            );
             setActiveJobId(null);
             setActiveJob(null);
             void (async () => {
@@ -834,11 +971,24 @@ export function useGenerateStudio(props?: {
     }
   }, [jobs, lastGeneratedJob]);
 
+  /** Setelah Spicy aktif dari CTA/pill: pindah ke Spicy, prompt & gambar tetap; user klik Generate sendiri (ADR 0019). */
+  function switchToSpicy(options?: { fromError?: boolean }) {
+    setSpicyModeEnabled(true);
+    setSpicyFilter("spicy");
+    if (options?.fromError) {
+      setError("");
+      setErrorCode("");
+      setFailedJobModelId(undefined);
+      setSpicySwitchNotice(true);
+    }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!canSend) return;
     setError("");
     setErrorCode("");
+    setSpicySwitchNotice(false);
     setBusy(true);
     setLastGeneratedJob(null);
 
@@ -856,7 +1006,6 @@ export function useGenerateStudio(props?: {
     const currentAspectMeta = resolveStudioAspectMeta(aspectRatio);
     const params: Record<string, unknown> = {
       aspectRatio: currentAspectMeta.value,
-      size: currentAspectMeta.dimension,
       tierSize: currentAspectMeta.tierSize,
     };
     if (mediaType === "video") {
@@ -897,6 +1046,7 @@ export function useGenerateStudio(props?: {
     const newJobId = result.data.job_id ?? result.data.id;
     if (newJobId) {
       completedJobIdsRef.current.delete(newJobId);
+      activeModelIdRef.current = modelId;
       setActiveJobId(newJobId);
       const newJob: JobView = {
         id: newJobId,
@@ -1406,6 +1556,7 @@ export function useGenerateStudio(props?: {
     aspectMeta,
     error,
     errorCode,
+    failedModelIsSpicy: isJobModelSpicy(failedJobModelId, models, spicyFilter === "spicy"),
     waiting,
     busy,
     cooldownUntil,
@@ -1454,5 +1605,7 @@ export function useGenerateStudio(props?: {
     hasDob,
     spicyFilter,
     setSpicyFilter,
+    switchToSpicy,
+    spicySwitchNotice,
   };
 }

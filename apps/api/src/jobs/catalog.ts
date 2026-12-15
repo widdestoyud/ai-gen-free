@@ -15,6 +15,7 @@ const DISPLAY_FALLBACK: Record<string, string> = {
   "openai/gpt-image-2-t2i": "GPT Image 2",
   "openai/gpt-image-2-edit": "GPT Image 2 Edit",
   "bytedance/seedream-5.0-pro-t2i-spicy": "Seedream 5.0 Pro Spicy",
+  "bytedance/seedream-5.0-pro-i2i-spicy": "Seedream 5.0 Pro I2I Spicy",
   "alibaba/qwen-image-3-edit-spicy": "Qwen Image 3 Edit Spicy",
   "bytedance/seedance-2.5-i2v": "Seedance 2.5 I2V",
   "bytedance/seedance-2.0-i2v-spicy": "Seedance 2.0 I2V Spicy",

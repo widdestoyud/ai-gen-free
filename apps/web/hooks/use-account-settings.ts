@@ -10,6 +10,7 @@ import {
 import { requestJson } from "@/lib/api";
 import { hashPasswordClient } from "@/lib/crypto";
 import { queryKeys } from "@/lib/query-keys";
+import { useSpicyActivation } from "@/hooks/use-spicy-activation";
 import type { CustomerProfile } from "@/views/app/profile";
 
 export type EditableField = "displayName" | "phoneNumber" | "address" | "ktp" | "gender" | "dateOfBirth";
@@ -168,16 +169,35 @@ export function useAccountSettings(initialProfile?: CustomerProfile | null): Acc
   const [policySaving, setPolicySaving] = useState(false);
   const [policyError, setPolicyError] = useState<string | null>(null);
 
-  // Spicy Mode states
-  const [spicyConsentModalOpened, setSpicyConsentModalOpened] = useState(false);
-  const [spicySaving, setSpicySaving] = useState(false);
-  const [spicyError, setSpicyError] = useState<string | null>(null);
+  // Spicy Mode: satu flow bersama (ADR 0020)
+  const spicy = useSpicyActivation({
+    source: "profile",
+    getProfile: () => ({
+      dateOfBirth: profile.dateOfBirth ?? null,
+      spicyModeAcceptedAt: profile.spicyModeAcceptedAt ?? null,
+      spicyModeEnabled: Boolean(profile.spicyModeEnabled),
+    }),
+    onMissingDob: () =>
+      spicy.setError("Silakan isi tanggal lahir pada profil terlebih dahulu sebelum mengaktifkan Spicy Mode."),
+    onUpdated: (enabled, user) => {
+      if (user) {
+        setProfile((prev) => ({ ...prev, ...user }));
+      } else {
+        setProfile((prev) => ({
+          ...prev,
+          spicyModeEnabled: enabled,
+          ...(enabled && !prev.spicyModeAcceptedAt ? { spicyModeAcceptedAt: new Date().toISOString() } : {}),
+        }));
+      }
+      setSaveSuccessMessage(enabled ? "Spicy Mode berhasil diaktifkan." : "Spicy Mode berhasil dinonaktifkan.");
+    },
+  });
 
   function clearMessages() {
     setSaveSuccessMessage("");
     setSaveErrorMessage("");
     setPolicyError(null);
-    setSpicyError(null);
+    spicy.setError(null);
   }
 
   function startEdit(field: EditableField) {
@@ -459,75 +479,15 @@ export function useAccountSettings(initialProfile?: CustomerProfile | null): Acc
 
   async function toggleSpicyMode(enable: boolean): Promise<boolean> {
     clearMessages();
-    if (enable && !profile.spicyModeAcceptedAt) {
-      if (!profile.dateOfBirth) {
-        setSpicyError("Silakan isi tanggal lahir pada profil terlebih dahulu sebelum mengaktifkan Spicy Mode.");
-        return false;
-      }
-      setSpicyConsentModalOpened(true);
-      return false;
-    }
-
-    setSpicySaving(true);
-    const res = await requestJson<{ ok: boolean; user: CustomerProfile; message?: string }>(
-      "/api/customer/profile",
-      {
-        method: "PATCH",
-        body: JSON.stringify({ spicyModeEnabled: enable }),
-      }
-    );
-    setSpicySaving(false);
-
-    if (!res.ok) {
-      setSpicyError(res.message ?? "Gagal memperbarui status Spicy Mode.");
-      return false;
-    }
-
-    if (res.data?.user) {
-      setProfile((prev) => ({ ...prev, ...res.data?.user }));
-    } else {
-      setProfile((prev) => ({ ...prev, spicyModeEnabled: enable }));
-    }
-    setSaveSuccessMessage(enable ? "Spicy Mode berhasil diaktifkan." : "Spicy Mode berhasil dinonaktifkan.");
-    queryClient.setQueryData(queryKeys.userStatus(), (old: any) =>
-      old ? { ...old, spicyModeEnabled: enable } : old
-    );
-    void queryClient.invalidateQueries({ queryKey: queryKeys.userStatus() });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.customerProfile() });
-    return true;
+    if (!enable) return spicy.setEnabled(false);
+    const step = await spicy.requestActivation();
+    return step === "enable_direct" || step === "already_enabled";
   }
 
-  async function confirmSpicyConsent(): Promise<boolean> {
-    setSpicySaving(true);
-    setSpicyError(null);
-    const res = await requestJson<{ ok: boolean; user: CustomerProfile; message?: string }>(
-      "/api/customer/profile",
-      {
-        method: "PATCH",
-        body: JSON.stringify({ spicyModeEnabled: true }),
-      }
-    );
-    setSpicySaving(false);
-
-    if (!res.ok) {
-      setSpicyError(res.message ?? "Gagal mengaktifkan Spicy Mode.");
-      return false;
-    }
-
-    if (res.data?.user) {
-      setProfile((prev) => ({ ...prev, ...res.data?.user }));
-    } else {
-      setProfile((prev) => ({ ...prev, spicyModeEnabled: true, spicyModeAcceptedAt: new Date().toISOString() }));
-    }
-    setSaveSuccessMessage("Spicy Mode berhasil diaktifkan.");
-    setSpicyConsentModalOpened(false);
-    queryClient.setQueryData(queryKeys.userStatus(), (old: any) =>
-      old ? { ...old, spicyModeEnabled: true, spicyModeAcceptedAt: new Date().toISOString() } : old
-    );
-    void queryClient.invalidateQueries({ queryKey: queryKeys.userStatus() });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.customerProfile() });
-    return true;
+  function confirmSpicyConsent(): Promise<boolean> {
+    return spicy.confirmConsent();
   }
+
 
   return {
     profile,
@@ -553,10 +513,10 @@ export function useAccountSettings(initialProfile?: CustomerProfile | null): Acc
     policyError,
     acceptUploadPolicy,
 
-    spicyConsentModalOpened,
-    setSpicyConsentModalOpened,
-    spicySaving,
-    spicyError,
+    spicyConsentModalOpened: spicy.consentOpened,
+    setSpicyConsentModalOpened: spicy.setConsentOpened,
+    spicySaving: spicy.saving,
+    spicyError: spicy.error,
     toggleSpicyMode,
     confirmSpicyConsent,
 

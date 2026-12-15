@@ -56,12 +56,15 @@ export function LandingFaq() {
           radius="md"
           styles={{
             item: {
-              backgroundColor: "rgba(17, 19, 28, 0.65)",
+              backgroundColor: "rgba(15, 17, 26, 0.72)",
+              backdropFilter: "blur(12px)",
               border: "1px solid rgba(255, 255, 255, 0.08)",
-              transition: "border-color 0.2s ease",
+              borderRadius: "16px",
+              transition: "border-color 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease",
               "&[data-active]": {
-                borderColor: "rgba(139, 92, 246, 0.4)",
-                backgroundColor: "rgba(22, 25, 38, 0.8)",
+                borderColor: "rgba(56, 189, 248, 0.45)",
+                backgroundColor: "rgba(20, 24, 38, 0.85)",
+                boxShadow: "0 10px 25px rgba(0, 0, 0, 0.35)",
               },
             },
             control: {

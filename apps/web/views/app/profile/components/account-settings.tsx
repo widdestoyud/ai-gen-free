@@ -23,7 +23,7 @@ import { useAccountSettings } from "@/hooks/use-account-settings";
 import { UploadPolicyModal } from "@/components/upload-policy-modal";
 import { TermsConditionsModal } from "@/components/terms-conditions-modal";
 import { SpicyConsentModal } from "@/components/spicy-consent-modal";
-import { GoogleGIcon } from "@/components/google-auth-button";
+import { AppIcon } from "@/components/app-icon";
 import { useI18n } from "@/lib/i18n";
 import Link from "next/link";
 import classes from "./account-settings.module.css";
@@ -55,78 +55,6 @@ function formatDateDisplay(dateStr?: string | null): string {
   } catch {
     return dateStr;
   }
-}
-
-function PencilIcon({ size = 15 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-      <path d="m15 5 4 4" />
-    </svg>
-  );
-}
-
-function CopyIcon({ size = 15 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-    </svg>
-  );
-}
-
-function CheckIcon({ size = 15 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="20 6 9 17 4 12" />
-    </svg>
-  );
-}
-
-function InfoIcon({ size = 15 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="12" cy="12" r="10" />
-      <path d="M12 16v-4" />
-      <path d="M12 8h.01" />
-    </svg>
-  );
 }
 
 function getOperatorColor(operator?: string): string {
@@ -227,7 +155,7 @@ export function AccountSettings({ profile: initialProfile }: { profile?: Custome
                     onClick={copy}
                     aria-label={t("aria_copy_id")}
                   >
-                    {copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
+                    {copied ? <AppIcon name="check" size={14} /> : <AppIcon name="copy" size={14} />}
                   </ActionIcon>
                 </Tooltip>
               )}
@@ -285,7 +213,7 @@ export function AccountSettings({ profile: initialProfile }: { profile?: Custome
                   className={classes.editButton}
                   aria-label={t("aria_edit_username")}
                 >
-                  <PencilIcon />
+                  <AppIcon name="pencil" size={15} />
                 </ActionIcon>
               </Tooltip>
             </div>
@@ -345,7 +273,7 @@ export function AccountSettings({ profile: initialProfile }: { profile?: Custome
                   className={classes.editButton}
                   aria-label={t("aria_edit_gender")}
                 >
-                  <PencilIcon />
+                  <AppIcon name="pencil" size={15} />
                 </ActionIcon>
               </Tooltip>
             </div>
@@ -413,7 +341,7 @@ export function AccountSettings({ profile: initialProfile }: { profile?: Custome
                   className={classes.editButton}
                   aria-label={t("aria_edit_dob")}
                 >
-                  <PencilIcon />
+                  <AppIcon name="pencil" size={15} />
                 </ActionIcon>
               </Tooltip>
             </div>
@@ -499,7 +427,7 @@ export function AccountSettings({ profile: initialProfile }: { profile?: Custome
                   className={classes.editButton}
                   aria-label={t("aria_edit_phone")}
                 >
-                  <PencilIcon />
+                  <AppIcon name="pencil" size={15} />
                 </ActionIcon>
               </Tooltip>
             </div>
@@ -557,7 +485,7 @@ export function AccountSettings({ profile: initialProfile }: { profile?: Custome
                   className={classes.editButton}
                   aria-label={t("aria_edit_address")}
                 >
-                  <PencilIcon />
+                  <AppIcon name="pencil" size={15} />
                 </ActionIcon>
               </Tooltip>
             </div>
@@ -574,7 +502,7 @@ export function AccountSettings({ profile: initialProfile }: { profile?: Custome
                   size="md"
                   variant="light"
                   color="blue"
-                  leftSection={<GoogleGIcon size={14} />}
+                  leftSection={<AppIcon name="google" size={14} />}
                   styles={{
                     root: {
                       textTransform: "none",
@@ -649,7 +577,7 @@ export function AccountSettings({ profile: initialProfile }: { profile?: Custome
                   className={classes.editButton}
                   aria-label={t("aria_edit_password")}
                 >
-                  <PencilIcon />
+                  <AppIcon name="pencil" size={15} />
                 </ActionIcon>
               </Tooltip>
             </div>
@@ -668,7 +596,7 @@ export function AccountSettings({ profile: initialProfile }: { profile?: Custome
                 onClick={() => setViewUploadPolicyOpened(true)}
                 aria-label={t("aria_upload_policy")}
               >
-                <InfoIcon size={14} />
+                <AppIcon name="info" size={14} />
               </ActionIcon>
             </Tooltip>
           </Group>
@@ -711,22 +639,7 @@ export function AccountSettings({ profile: initialProfile }: { profile?: Custome
                 size="compact-xs"
                 variant="gradient"
                 gradient={{ from: "#3b82f6", to: "#8b5cf6", deg: 135 }}
-                rightSection={
-                  <svg
-                    width={12}
-                    height={12}
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                    <polyline points="15 3 21 3 21 9" />
-                    <line x1="10" y1="14" x2="21" y2="3" />
-                  </svg>
-                }
+                rightSection={<AppIcon name="external-link" size={12} />}
               >
                 {t("btn_open_terms")}
               </Button>
@@ -756,7 +669,7 @@ export function AccountSettings({ profile: initialProfile }: { profile?: Custome
                     onClick={() => setViewSpicyPolicyOpened(true)}
                     aria-label={t("aria_spicy_policy")}
                   >
-                    <InfoIcon size={14} />
+                    <AppIcon name="info" size={14} />
                   </ActionIcon>
                 </Tooltip>
               </Group>

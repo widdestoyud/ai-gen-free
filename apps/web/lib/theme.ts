@@ -3,14 +3,19 @@ import { createTheme, Modal, Drawer, Overlay, Button } from "@mantine/core";
 export const theme = createTheme({
   primaryColor: "blue",
   defaultRadius: "md",
-  defaultGradient: { from: "#3b82f6", to: "#8b5cf6", deg: 135 },
-  fontFamily: "system-ui, sans-serif",
-  headings: { fontFamily: "system-ui, sans-serif", fontWeight: "600" },
+  defaultGradient: { from: "#38bdf8", to: "#6366f1", deg: 135 },
+  fontFamily:
+    "var(--font-sans), 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+  headings: {
+    fontFamily:
+      "var(--font-sans), 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    fontWeight: "700",
+  },
   components: {
     Button: Button.extend({
       defaultProps: {
         variant: "gradient",
-        gradient: { from: "#3b82f6", to: "#8b5cf6", deg: 135 },
+        gradient: { from: "#38bdf8", to: "#6366f1", deg: 135 },
       },
     }),
     Modal: Modal.extend({

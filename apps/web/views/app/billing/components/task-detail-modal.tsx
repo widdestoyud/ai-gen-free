@@ -26,80 +26,8 @@ import {
 } from "@/lib/job-status";
 import { downloadMediaFile } from "@/lib/download-media";
 import type { ComputedLedgerItem } from "./credit-history";
+import { AppIcon } from "@/components/app-icon";
 import classes from "./task-detail-modal.module.css";
-
-function DownloadIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-      <polyline points="7 10 12 15 17 10" />
-      <line x1="12" y1="15" x2="12" y2="3" />
-    </svg>
-  );
-}
-
-function CopyIcon({ size = 15 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-    </svg>
-  );
-}
-
-function CheckIcon({ size = 15 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="20 6 9 17 4 12" />
-    </svg>
-  );
-}
-
-function AlertTriangleIcon({ size = 32 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
-      <line x1="12" y1="9" x2="12" y2="13" />
-      <line x1="12" y1="17" x2="12.01" y2="17" />
-    </svg>
-  );
-}
 
 function formatModeLabel(mode?: string): string {
   if (!mode) return "TEXT-TO-IMAGE";
@@ -226,7 +154,7 @@ export function TaskDetailModal({
               )
             ) : isFailed ? (
               <div className={classes.failedStateBox}>
-                <AlertTriangleIcon />
+                <AppIcon name="alert-triangle" size={32} />
                 <Text fw={600} size="md" c="red.4">
                   Generate Gagal
                 </Text>
@@ -284,7 +212,7 @@ export function TaskDetailModal({
                   size="md"
                   radius="md"
                   fullWidth
-                  leftSection={<DownloadIcon size={18} />}
+                  leftSection={<AppIcon name="download" size={18} />}
                   className={classes.primaryDownloadBtn}
                 >
                   Download
@@ -328,7 +256,7 @@ export function TaskDetailModal({
                           onClick={copy}
                           aria-label="Salin teks prompt"
                         >
-                          {copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
+                          {copied ? <AppIcon name="check" size={14} /> : <AppIcon name="copy" size={14} />}
                         </ActionIcon>
                       </Tooltip>
                     )}
@@ -389,7 +317,7 @@ export function TaskDetailModal({
                       onClick={copy}
                       aria-label="Salin ID job"
                     >
-                      {copied ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
+                      {copied ? <AppIcon name="check" size={13} /> : <AppIcon name="copy" size={13} />}
                     </ActionIcon>
                   </Tooltip>
                 )}

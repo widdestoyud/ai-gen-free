@@ -125,6 +125,8 @@ export function parseAdjustBody(body: { amount?: unknown; reason?: unknown }): {
 
 export const PAYMENT_SETTINGS_KEY = "payment_settings";
 
+export const AVAILABLE_ONLINE_GATEWAYS = ["xendit", "midtrans", "doku", "dana"] as const;
+
 export interface PaymentSettingsConfig {
   manualPaymentEnabled: boolean;
   activeOnlineGateway: "midtrans" | "xendit" | "doku" | "dana" | "none";

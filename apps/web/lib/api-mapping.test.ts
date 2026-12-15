@@ -45,6 +45,20 @@ test("resolveBackendPath maps FE paths to BE canonical paths", () => {
   assert.equal(resolveBackendPath("/api/admin/uploads", "POST"), "/admin/uploads");
   assert.equal(resolveBackendPath("/api/admin/uploads/up_123/file", "GET"), "/admin/uploads/up_123/file");
   assert.equal(resolveBackendPath("/api/health", "GET"), "/api/health");
+
+  // Showcase & Legal CMS (TASK-20261024-LP-REVAMP)
+  assert.equal(resolveBackendPath("/api/catalog/showcase", "GET"), "/catalog/showcase");
+  assert.equal(resolveBackendPath("/api/catalog/showcase/sc_123/media", "GET"), "/catalog/showcase/sc_123/media");
+  assert.equal(resolveBackendPath("/api/catalog/legal/terms", "GET"), "/catalog/legal/terms");
+  assert.equal(resolveBackendPath("/api/catalog/legal/privacy", "GET"), "/catalog/legal/privacy");
+  assert.equal(resolveBackendPath("/api/catalog/legal/upload-policy", "GET"), "/catalog/legal/upload-policy");
+  assert.equal(resolveBackendPath("/api/admin/showcase", "GET"), "/admin/showcase");
+  assert.equal(resolveBackendPath("/api/admin/showcase", "POST"), "/admin/showcase");
+  assert.equal(resolveBackendPath("/api/admin/showcase/sc_123", "PATCH"), "/admin/showcase/sc_123");
+  assert.equal(resolveBackendPath("/api/admin/showcase/sc_123", "DELETE"), "/admin/showcase/sc_123");
+  assert.equal(resolveBackendPath("/api/admin/jobs/job_123/promote-showcase", "POST"), "/admin/jobs/job_123/promote-showcase");
+  assert.equal(resolveBackendPath("/api/admin/legal", "GET"), "/admin/legal");
+  assert.equal(resolveBackendPath("/api/admin/legal/terms", "PUT"), "/admin/legal/terms");
 });
 
 test("API_MAPPINGS contains template mappings in specific-before-wildcard order", () => {

@@ -1,0 +1,22 @@
+.formPaper {
+  background-color: var(--mantine-color-dark-7, #1e293b);
+  border: 1px solid var(--mantine-color-dark-4, rgba(255, 255, 255, 0.08));
+}
+
+.accountBanner {
+  background-color: rgba(59, 130, 246, 0.06);
+  border: 1px solid rgba(59, 130, 246, 0.2);
+}
+
+.charCount {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+.charCountInvalid {
+  color: var(--mantine-color-red-4, #f87171);
+}
+
+.transactionBadge {
+  font-family: monospace;
+}

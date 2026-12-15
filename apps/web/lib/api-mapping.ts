@@ -19,6 +19,69 @@ export type ApiRouteMapping = {
 
 export const API_MAPPINGS: readonly ApiRouteMapping[] = [
   // -------------------------------------------------------------
+  // Showcase & Legal CMS (TASK-20261024-LP-REVAMP)
+  // -------------------------------------------------------------
+  {
+    FE: "/api/catalog/showcase",
+    BE: "/catalog/showcase",
+    method: "GET",
+    description: "Ambil daftar karya showcase galeri inspirasi publik",
+  },
+  {
+    FE: "/api/catalog/showcase/:id/media",
+    BE: "/catalog/showcase/:id/media",
+    method: "GET",
+    description: "Pratinjau media item showcase publik",
+  },
+  {
+    FE: "/api/catalog/legal/:slug",
+    BE: "/catalog/legal/:slug",
+    method: "GET",
+    description: "Ambil klausul dokumen legal publik (terms, privacy, upload-policy)",
+  },
+  {
+    FE: "/api/admin/showcase",
+    BE: "/admin/showcase",
+    method: "GET",
+    description: "Daftar manajemen showcase kurasi admin dengan pagination & filter",
+  },
+  {
+    FE: "/api/admin/showcase",
+    BE: "/admin/showcase",
+    method: "POST",
+    description: "Tambah item showcase galeri baru oleh admin",
+  },
+  {
+    FE: "/api/admin/showcase/:id",
+    BE: "/admin/showcase/:id",
+    method: "PATCH",
+    description: "Update item showcase galeri oleh admin",
+  },
+  {
+    FE: "/api/admin/showcase/:id",
+    BE: "/admin/showcase/:id",
+    method: "DELETE",
+    description: "Hapus item showcase galeri oleh admin",
+  },
+  {
+    FE: "/api/admin/jobs/:id/promote-showcase",
+    BE: "/admin/jobs/:id/promote-showcase",
+    method: "POST",
+    description: "Promosikan hasil render job berhasil ke etalase showcase",
+  },
+  {
+    FE: "/api/admin/legal",
+    BE: "/admin/legal",
+    method: "GET",
+    description: "Daftar klausul dokumen legal dan histori broadcast untuk admin",
+  },
+  {
+    FE: "/api/admin/legal/:slug",
+    BE: "/admin/legal/:slug",
+    method: "PUT",
+    description: "Perbarui klausul dokumen legal dan picu broadcast email oleh admin",
+  },
+  // -------------------------------------------------------------
   // 1. Media, Library & Jobs
   // -------------------------------------------------------------
   {
@@ -334,6 +397,18 @@ export const API_MAPPINGS: readonly ApiRouteMapping[] = [
     BE: "/customer/profile",
     method: "GET",
     description: "Data user & nextGenerateAt profil pelanggan",
+  },
+  {
+    FE: "/api/support",
+    BE: "/customer/support",
+    method: "POST",
+    description: "Kirim pesan bantuan / pengaduan pelanggan terautentikasi ke support@satulabs.id",
+  },
+  {
+    FE: "/api/customer/support",
+    BE: "/customer/support",
+    method: "POST",
+    description: "Kirim pesan bantuan / pengaduan pelanggan terautentikasi (alias kanonik)",
   },
 
   // -------------------------------------------------------------
@@ -946,6 +1021,21 @@ export function resolveBackendPath(fePath: string, method = "GET"): string {
       ? path.match(/^\/api\/admin\/templates\/([^/]+)$/)
       : null;
   if (adminTemplateDetailMatch) return `/admin/templates/${adminTemplateDetailMatch[1]}` + search;
+  // Showcase & Legal CMS (TASK-20261024-LP-REVAMP)
+  const showcaseMediaMatch = m === "GET" ? path.match(/^\/api\/catalog\/showcase\/([^/]+)\/media$/) : null;
+  if (showcaseMediaMatch) return `/catalog/showcase/${showcaseMediaMatch[1]}/media` + search;
+
+  const catalogLegalMatch = m === "GET" ? path.match(/^\/api\/catalog\/legal\/([^/]+)$/) : null;
+  if (catalogLegalMatch) return `/catalog/legal/${catalogLegalMatch[1]}` + search;
+
+  const adminShowcaseMatch = (m === "PATCH" || m === "DELETE" || m === "GET") ? path.match(/^\/api\/admin\/showcase\/([^/]+)$/) : null;
+  if (adminShowcaseMatch) return `/admin/showcase/${adminShowcaseMatch[1]}` + search;
+
+  const promoteJobMatch = m === "POST" ? path.match(/^\/api\/admin\/jobs\/([^/]+)\/promote-showcase$/) : null;
+  if (promoteJobMatch) return `/admin/jobs/${promoteJobMatch[1]}/promote-showcase` + search;
+
+  const adminLegalMatch = (m === "PUT" || m === "GET") ? path.match(/^\/api\/admin\/legal\/([^/]+)$/) : null;
+  if (adminLegalMatch) return `/admin/legal/${adminLegalMatch[1]}` + search;
 
   // Fallback: strip /api jika diawali /api/
   if (path !== "/api/health" && path.startsWith("/api/")) {

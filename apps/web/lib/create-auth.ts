@@ -70,7 +70,10 @@ export function createAuth(kind: AppKind) {
           httpOnly: true,
           sameSite: "lax",
           path: "/",
-          secure: process.env.COOKIE_SECURE === "true",
+          secure:
+            process.env.COOKIE_SECURE === "true" ||
+            Boolean(process.env.APP_PUBLIC_URL?.startsWith("https://")) ||
+            process.env.NODE_ENV === "production",
         },
       },
     },

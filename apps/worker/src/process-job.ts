@@ -35,10 +35,16 @@ async function appendProviderJobNote(providerId: string, note: string): Promise<
 }
 
 const RETENTION_MS = 14 * 24 * 60 * 60 * 1000;
-export const DEFAULT_IMAGE_TIMEOUT_MS = Number(process.env.IMAGE_JOB_TIMEOUT_MS ?? 90_000);
-export const DEFAULT_VIDEO_TIMEOUT_MS = Number(process.env.VIDEO_JOB_TIMEOUT_MS ?? 240_000);
+export const DEFAULT_IMAGE_TIMEOUT_MS = Number(process.env.IMAGE_JOB_TIMEOUT_MS ?? 300_000);
+export const DEFAULT_VIDEO_TIMEOUT_MS = Number(process.env.VIDEO_JOB_TIMEOUT_MS ?? 300_000);
 export const DEFAULT_UPSCALE_TIMEOUT_MS = Number(process.env.UPSCALE_JOB_TIMEOUT_MS ?? 300_000);
-const POLL_INTERVAL_MS = 4_000;
+const POLL_INTERVAL_MS = 3_000;
+
+export function resolveAdaptivePollIntervalMs(elapsedMs: number): number {
+  if (elapsedMs < 30_000) return 3_000;
+  if (elapsedMs < 90_000) return 6_000;
+  return 12_000;
+}
 
 export function resolveJobTimeoutMs(mode: string, explicitTimeoutMs?: number, modelId?: string): number {
   if (typeof explicitTimeoutMs === "number" && explicitTimeoutMs > 0) {
@@ -119,7 +125,7 @@ export async function processGenerateJob(opts: ProcessGenerateJobOpts): Promise<
   const wallet = opts.wallet ?? { captureJob, releaseJob };
   const fetchBytes = opts.fetchBytes ?? ((url) => fetchOutputBytes(url));
   const optimizeImage = opts.optimizeImage ?? ((input, options) => optimizeOutputImage(input, options));
-  const pollIntervalMs = opts.pollIntervalMs ?? POLL_INTERVAL_MS;
+  const explicitPollIntervalMs = opts.pollIntervalMs;
   const chaosPauseAfterSuccessMs =
     opts.chaosPauseAfterSuccessMs ?? Number(process.env.CHAOS_PAUSE_AFTER_SUCCESS_MS ?? 0);
 
@@ -228,7 +234,8 @@ export async function processGenerateJob(opts: ProcessGenerateJobOpts): Promise<
 
     const handle: ProviderHandle = { providerId: provider.id, providerJobId };
     while (true) {
-      if (now().getTime() - startedAt.getTime() > timeoutMs) {
+      const elapsedMs = now().getTime() - startedAt.getTime();
+      if (elapsedMs > timeoutMs) {
         await cleanupTempStorage();
         await failJob(running, JobErrorCodes.PROVIDER_TIMEOUT, opts, wallet, now, { sourceHint: "siray" });
         return;
@@ -279,7 +286,8 @@ export async function processGenerateJob(opts: ProcessGenerateJobOpts): Promise<
         await completeSuccess(running, urls, opts, wallet, now, fetchBytes, optimizeImage);
         return;
       }
-      await sleep(pollIntervalMs);
+      const nextSleepMs = explicitPollIntervalMs ?? resolveAdaptivePollIntervalMs(elapsedMs);
+      await sleep(nextSleepMs);
     }
   } catch (err) {
     await cleanupTempStorage();

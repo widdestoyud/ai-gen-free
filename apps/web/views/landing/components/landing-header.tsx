@@ -13,6 +13,7 @@ interface LandingHeaderProps {
 
 export function LandingHeader({
   onOpenLogin,
+  onScrollTo,
 }: LandingHeaderProps) {
   const { t } = useI18n("nav");
   const [scrolled, setScrolled] = useState(false);
@@ -35,6 +36,8 @@ export function LandingHeader({
       <div
         className={classes.brandLogo}
         onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+        role="button"
+        tabIndex={0}
       >
         <div className={classes.brandIconWrapper}>
           <svg
@@ -51,10 +54,42 @@ export function LandingHeader({
             <path d="m12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3 3-6Z" />
           </svg>
         </div>
-        <span style={{ fontWeight: 800, fontSize: "1.25rem", color: "#ffffff" }}>
+        <span className={classes.brandText}>
           satulabs<span className={classes.brandDot}>.id</span>
         </span>
       </div>
+
+      {/* Center Nav Links (Desktop) */}
+      <nav className={classes.dreaminaNav} aria-label="Navigasi Utama">
+        <button
+          type="button"
+          className={classes.dreaminaNavLink}
+          onClick={() => onScrollTo?.("video-ai")}
+        >
+          {t("models")}
+        </button>
+        <button
+          type="button"
+          className={classes.dreaminaNavLink}
+          onClick={() => onScrollTo?.("fitur")}
+        >
+          {t("features")}
+        </button>
+        <button
+          type="button"
+          className={classes.dreaminaNavLink}
+          onClick={() => onScrollTo?.("pricing")}
+        >
+          {t("pricing")}
+        </button>
+        <button
+          type="button"
+          className={classes.dreaminaNavLink}
+          onClick={() => onScrollTo?.("faq")}
+        >
+          {t("faq")}
+        </button>
+      </nav>
 
       {/* Right Group: Language Switcher and Sign In */}
       <div className={classes.headerRightGroup}>

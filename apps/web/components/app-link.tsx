@@ -9,21 +9,23 @@ export function AppLink({
   children,
   external,
   prefetch = false,
+  className,
 }: {
   href: string;
   children: ReactNode;
   external?: boolean;
   prefetch?: boolean;
+  className?: string;
 }) {
   if (external) {
     return (
-      <Anchor href={href} target="_blank" rel="noreferrer">
+      <Anchor href={href} target="_blank" rel="noreferrer" className={className}>
         {children}
       </Anchor>
     );
   }
   return (
-    <Anchor component={Link} href={href} prefetch={prefetch}>
+    <Anchor component={Link} href={href} prefetch={prefetch} className={className}>
       {children}
     </Anchor>
   );

@@ -21,7 +21,7 @@ export function LandingPricing({ onSelectPlan, packages }: LandingPricingProps) 
 
   return (
     <section className={classes.pricingSection} id="pricing">
-      <div id="harga" style={{ position: "relative", top: -80 }} aria-hidden="true" />
+      <div id="harga" className={classes.anchorOffset} aria-hidden="true" />
       <Container size="xl">
         <div className={classes.sectionHeader}>
           <span className={classes.sectionTag}>

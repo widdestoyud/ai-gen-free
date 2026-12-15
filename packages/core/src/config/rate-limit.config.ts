@@ -108,6 +108,26 @@ export const RateLimitConfig = {
     message:
       "Terlalu banyak permintaan reset kata sandi dari IP ini (maksimal 3x). Silakan coba lagi nanti.",
   } satisfies RateLimitRule,
+
+  /**
+   * Pengiriman Tiket Bantuan / Pengaduan Pelanggan (POST /customer/support):
+   * Maksimal 5 kali pengiriman dalam 30 menit (1800 detik) per userId.
+   */
+  supportRequest: {
+    maxAttempts: 5,
+    windowSeconds: 30 * 60, // 30 menit = 1800 detik
+    lockoutSeconds: 30 * 60, // 30 menit = 1800 detik
+    message:
+      "Batas pengiriman pesan bantuan tercapai (maksimal 5x dalam 30 menit). Silakan coba lagi setelah 30 menit.",
+  } satisfies RateLimitRule,
+
+  CUSTOMER_SUPPORT_REQUEST: {
+    maxAttempts: 5,
+    windowSeconds: 30 * 60,
+    lockoutSeconds: 30 * 60,
+    message:
+      "Batas pengiriman pesan bantuan tercapai (maksimal 5x dalam 30 menit). Silakan coba lagi setelah 30 menit.",
+  } satisfies RateLimitRule,
 } as const;
 
 /**

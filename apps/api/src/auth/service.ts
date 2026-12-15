@@ -1,3 +1,4 @@
+import type { IncomingHttpHeaders } from "node:http";
 import type { Session, SessionKind } from "@prisma/client";
 import {
   AuthResponses,
@@ -21,8 +22,11 @@ import {
   validateIndonesianPhoneNumber,
   verifySessionBinding,
   type SessionBindingContext,
+  type SupportCategory,
+  type EmailPort,
 } from "@ai-gen-free/core";
 import { prisma } from "@ai-gen-free/db";
+import { profileActivityMetadata } from "./spicy-source.js";
 import type IORedis from "ioredis";
 import { OAuth2Client } from "google-auth-library";
 import { enforceRateLimit } from "./rate-limit.js";
@@ -1111,6 +1115,7 @@ export async function updateUserProfile(
     acceptUploadPolicy?: unknown;
     dateOfBirth?: unknown;
     spicyModeEnabled?: unknown;
+    spicyModeSource?: unknown;
   },
 ) {
   const updateData: {
@@ -1298,9 +1303,7 @@ export async function updateUserProfile(
     userId,
     action: "profile.updated",
     req: (data as any)?.req,
-    metadata: {
-      updatedFields: Object.keys(updateData),
-    },
+    metadata: profileActivityMetadata(Object.keys(updateData), data.spicyModeSource, updateData.spicyModeEnabled),
   });
 
   return {
@@ -1901,6 +1904,94 @@ export async function purgeExpiredAuthRecords(now: Date = new Date()): Promise<{
     passwordResetTokensPurged: passwordTokens.count,
     emailTokensPurged: emailTokens.count,
   };
+}
+
+export interface SubmitSupportRequestInput {
+  category: SupportCategory;
+  message: string;
+  redis: IORedis;
+  mailer: EmailPort;
+  req?: {
+    ip?: string;
+    headers?: IncomingHttpHeaders;
+  };
+  user?: {
+    id: string;
+    email: string;
+    displayName?: string | null;
+  };
+}
+
+/**
+ * Mengirimkan formulir permohonan bantuan/pengaduan pelanggan:
+ * 1. Mengambil data akun pengirim dari DB/sesi (anti-IDOR & anti-spoofing).
+ * 2. Memeriksa rate limit Redis (maksimal 5x dalam 30 menit).
+ * 3. Mengirimkan email resmi melalui EmailPort (SMTP) ke kotak masuk dukungan.
+ * 4. Mencatat jejak audit ke UserActivityLog secara non-blocking.
+ */
+export async function submitSupportRequest(
+  userId: string,
+  input: SubmitSupportRequestInput,
+): Promise<{ message: string }> {
+  let user = input.user;
+  if (!user || user.id !== userId) {
+    const dbUser = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true, displayName: true },
+    });
+    if (!dbUser) {
+      throw new AuthError(
+        AuthResponses.errors.UNAUTHENTICATED.code,
+        AuthResponses.errors.UNAUTHENTICATED.message,
+        401,
+      );
+    }
+    user = dbUser;
+  }
+
+  const rateLimitKey = `ratelimit:support:user:${userId}`;
+  const rl = await enforceRateLimit(input.redis, rateLimitKey, RateLimitConfig.supportRequest);
+  if (!rl.allowed) {
+    throw new AuthError(
+      AuthResponses.errors.RATE_LIMITED.code,
+      RateLimitConfig.supportRequest.message,
+      429,
+    );
+  }
+
+  try {
+    const sendFn = input.mailer.sendSupportEmail ?? input.mailer.sendSupportRequest;
+    if (typeof sendFn !== "function") {
+      throw new Error("EmailPort does not implement sendSupportEmail or sendSupportRequest");
+    }
+    await sendFn.call(input.mailer, {
+      userId: user.id,
+      userEmail: user.email,
+      displayName: user.displayName,
+      category: input.category,
+      message: input.message,
+      submittedAt: new Date(),
+    });
+  } catch (err) {
+    console.error("[SupportRequest] SMTP delivery failed:", err);
+    throw new AuthError(
+      AuthResponses.errors.EMAIL_UNAVAILABLE.code,
+      AuthResponses.errors.EMAIL_UNAVAILABLE.message,
+      503,
+    );
+  }
+
+  void recordUserActivity({
+    userId: user.id,
+    action: "SUPPORT_REQUEST_SENT",
+    req: input.req,
+    metadata: {
+      category: input.category,
+      messageLength: input.message.length,
+    },
+  });
+
+  return { message: AuthResponses.success.SUPPORT_REQUEST_SENT.message };
 }
 
 

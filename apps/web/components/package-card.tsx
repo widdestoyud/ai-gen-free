@@ -2,6 +2,7 @@
 
 import { Title, Text, Badge, Group, Stack, Button } from "@mantine/core";
 import { useI18n } from "@/lib/i18n";
+import { AppIcon } from "@/components/app-icon";
 import classes from "./package-card.module.css";
 
 export interface PackageCardProps {
@@ -89,19 +90,12 @@ export function PackageCard({
           <Stack gap="xs" mb="xl">
             {perks.map((perk) => (
               <Group gap="xs" key={perk} align="flex-start">
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#3b82f6"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
+                <AppIcon
+                  name="check"
+                  size={16}
+                  color="#3b82f6"
+                  strokeWidth={2.5}
+                />
                 <Text size="xs" c="gray.3">
                   {perk}
                 </Text>
@@ -115,7 +109,7 @@ export function PackageCard({
         fullWidth
         size="md"
         variant="gradient"
-        gradient={{ from: "#3b82f6", to: "#8b5cf6", deg: 135 }}
+        gradient={{ from: "#0284c7", to: "#4f46e5", deg: 135 }}
         loading={loading}
         disabled={disabled}
         onClick={() => onSelect(id)}

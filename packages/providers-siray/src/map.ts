@@ -21,22 +21,38 @@ export function parseSirayProgress(progress: unknown): number | undefined {
   return clampPct(Number(match[1]));
 }
 
-export function isPolicyFailCode(failCode: string | undefined): boolean {
-  if (!failCode) return false;
-  const compact = failCode.replace(/[^a-zA-Z]/g, "").toLowerCase();
-  return (
-    compact === "invalidparameter" ||
-    compact === "contentpolicyviolation" ||
-    compact.endsWith("sensitivecontentdetected")
-  );
+export function isPolicyFailCode(failCode?: string, failReason?: string): boolean {
+  if (failCode) {
+    const compact = failCode.replace(/[^a-zA-Z]/g, "").toLowerCase();
+    if (
+      compact === "contentpolicyviolation" ||
+      compact.endsWith("sensitivecontentdetected")
+    ) {
+      return true;
+    }
+  }
+  if (failReason) {
+    const reason = failReason.toLowerCase();
+    if (
+      reason.includes("moderation_blocked") ||
+      reason.includes("rejected by moderation") ||
+      reason.includes("content_policy_violation") ||
+      reason.includes("safety_violations") ||
+      reason.includes("sensitive_content") ||
+      reason.includes("content filter")
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
-export function classifySirayFailure(failCode: string | undefined): string {
-  if (isPolicyFailCode(failCode)) return JobErrorCodes.PROVIDER_POLICY;
+export function classifySirayFailure(failCode?: string, failReason?: string): string {
+  if (isPolicyFailCode(failCode, failReason)) return JobErrorCodes.PROVIDER_POLICY;
   return JobErrorCodes.PROVIDER_ERROR;
 }
 
-export function classifySirayHttpStatus(httpStatus: number, failCode?: string): {
+export function classifySirayHttpStatus(httpStatus: number, failCode?: string, failReason?: string): {
   retryable: boolean;
   errorCode: string;
 } {
@@ -49,7 +65,7 @@ export function classifySirayHttpStatus(httpStatus: number, failCode?: string): 
   if (httpStatus >= 400 && httpStatus < 500) {
     return {
       retryable: false,
-      errorCode: isPolicyFailCode(failCode) ? JobErrorCodes.PROVIDER_POLICY : JobErrorCodes.PROVIDER_ERROR,
+      errorCode: isPolicyFailCode(failCode, failReason) ? JobErrorCodes.PROVIDER_POLICY : JobErrorCodes.PROVIDER_ERROR,
     };
   }
   return { retryable: true, errorCode: JobErrorCodes.PROVIDER_UNAVAILABLE };
